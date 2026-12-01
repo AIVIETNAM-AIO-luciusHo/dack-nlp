@@ -1,6 +1,6 @@
 ---
 name: Task
-about: Một đơn vị công việc (phản chiếu task T-xx trong PLAN.md / specs/*/tasks.md)
+about: Một đơn vị công việc (task T-xx trong specs/*/tasks.md)
 labels: status:blocked
 ---
 
@@ -21,6 +21,6 @@ labels: status:blocked
 - [ ] …
 
 ### Definition of Done
-- [ ] Đầu ra đúng đường dẫn, có `handoff/<role>/T-xx.md`
+- [ ] Đầu ra đúng đường dẫn, có nêu trong issue
 - [ ] CI xanh, PR đã duyệt và squash merge
 - [ ] Đã comment "Unblocks …"
