@@ -1,0 +1,8 @@
+# Dòng khớp cuối cùng thắng. Mọi đường dẫn có 2 owner để PR của một người vẫn có người kia duyệt
+# (tác giả không tự duyệt được PR của mình). Kiên = @TrongKiennn (lời mời đang chờ chấp nhận: GitHub bỏ qua owner chưa có quyền write).
+*                                        @AIVIETNAM-AIO-luciusHo @TrongKiennn
+/src/ /benchmark/ /tests/ /splits/       @AIVIETNAM-AIO-luciusHo @TrongKiennn
+/api/ /web/ /Dockerfile                  @TrongKiennn @AIVIETNAM-AIO-luciusHo
+# Luật chơi: chỉ Lực
+/.github/ /.specify/ /scripts/ /PLAN.md /CLAUDE.md   @AIVIETNAM-AIO-luciusHo
+/results/                                @AIVIETNAM-AIO-luciusHo

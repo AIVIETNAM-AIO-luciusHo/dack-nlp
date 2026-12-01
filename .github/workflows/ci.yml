@@ -1,0 +1,51 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Tên job là tên status check trong ruleset: đổi tên phải sửa .github/rulesets/main-protection.json.
+# Không dùng `paths:` ở cấp workflow (check sẽ treo Pending mãi).
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ruff
+      # shortcut: chỉ `ruff check`, chưa `ruff format --check`; thêm khi nhóm chốt style
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest
+      - run: '[ ! -f requirements-ci.txt ] || pip install -r requirements-ci.txt'
+      # shortcut: exit 5 (chưa có test nào) coi là pass; bỏ `|| [ $? -eq 5 ]` sau khi T-04 merge
+      - run: pytest -q -m "not gpu and not slow" || [ $? -eq 5 ]
+
+  repo-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/repo_guard.sh
+
+  pr-hygiene:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    steps:
+      - name: PR phải liên kết issue
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          echo "$BODY" | grep -Eiq '(closes|refs) #[0-9]+' \
+            || { echo "::error::PR body cần 'Closes #<issue>' hoặc 'Refs #<issue>'"; exit 1; }
