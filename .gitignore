@@ -231,3 +231,10 @@ handoff/
 # Dữ liệu và thư mục làm việc cục bộ
 my-docs/
 work/
+
+# Môi trường riêng từng mô hình OCR và trọng số
+envs/*/
+*.pt
+*.pth
+*.onnx
+*.ckpt
