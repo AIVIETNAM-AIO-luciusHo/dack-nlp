@@ -1,0 +1,12 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff
+  - repo: local
+    hooks:
+      - id: repo-guard
+        name: repo-guard
+        entry: bash scripts/repo_guard.sh
+        language: system
+        pass_filenames: false
