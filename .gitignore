@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Tệp làm việc cá nhân của Lực (phiên Claude) — giữ cục bộ, không đưa lên GitHub
+CLAUDE.md
+PLAN.md
+handoff/
+.claude/
