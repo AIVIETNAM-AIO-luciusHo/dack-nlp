@@ -26,7 +26,6 @@ Làm baseline chạy được rồi mới cải tiến. Không thêm thư viện
 
 ## Quy trình
 - Làm việc qua PR vào `main`: CI xanh + code owner duyệt (CODEOWNERS, Ruleset). Issue có `Blocked by`: chưa đóng hết phụ thuộc thì không nhận.
-- Ba phiên Claude độc lập (leader, coder, tester) phối hợp qua `PLAN.md` và `handoff/`; xem `CLAUDE.md`.
 
 ## Governance
 Hiến pháp này thắng các tài liệu khác khi mâu thuẫn. Chỉ leader (Lực) được sửa, kèm một dòng lý do trong PR.

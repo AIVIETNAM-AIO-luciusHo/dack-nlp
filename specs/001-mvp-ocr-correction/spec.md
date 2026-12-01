@@ -1,7 +1,7 @@
 # Feature Specification: MVP — OCR (không finetune) + sửa lỗi bằng luật
 
 **Feature**: `001-mvp-ocr-correction` · **Created**: 2026-12-01 · **Status**: Active
-**Nguồn đề**: `my-docs/Detai.docx` · **Chi tiết nghiệm thu & hợp đồng**: `PLAN.md` §3, §5
+**Nguồn đề**: `my-docs/Detai.docx` · **Hợp đồng chung**: `plan.md` · **Nghiệm thu từng task**: issue GitHub cùng ID
 
 ## Bối cảnh
 Đồ án yêu cầu hệ thống ảnh → OCR → sửa lỗi dấu và bảng CER gồm 6 dòng. MVP làm 3 dòng đầu không cần finetune: PaddleOCR gốc, VietOCR, OCR tốt nhất + sửa bằng luật. Các dòng còn lại (PaddleOCR fine-tune, DeepSeek-OCR, sửa bằng LLM) thuộc feature sau.
