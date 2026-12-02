@@ -1,0 +1,3 @@
+# Môi trường chung (.venv): split, metric, sửa lỗi. Mỗi mô hình OCR có envs/<tên>/requirements.txt riêng.
+-r requirements-ci.txt
+ruff
