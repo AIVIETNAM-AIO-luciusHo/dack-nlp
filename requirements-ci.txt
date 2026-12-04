@@ -1,4 +1,4 @@
 # Bản CPU nhẹ cho CI: chỉ đủ chạy tests/ (không paddle/torch).
-numpy
-pillow
-pytest
+numpy==2.5.5
+pillow==13.0.0
+pytest==9.2.0
