@@ -30,8 +30,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pytest
       - run: '[ ! -f requirements-ci.txt ] || pip install -r requirements-ci.txt'
-      # shortcut: exit 5 (chưa có test nào) coi là pass; bỏ `|| [ $? -eq 5 ]` sau khi T-04 merge
-      - run: pytest -q -m "not gpu and not slow" || [ $? -eq 5 ]
+      - run: pytest -q -m "not gpu and not slow"
 
   repo-guard:
     runs-on: ubuntu-latest
