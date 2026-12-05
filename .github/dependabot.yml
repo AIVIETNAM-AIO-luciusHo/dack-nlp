@@ -7,8 +7,8 @@ updates:
       actions: { patterns: ["*"] }
 
   - package-ecosystem: pip
-    directory: /
-    # TODO: khi T-06/T-07 tạo envs/<mô-hình>/requirements.txt, đổi thành directories: ["/", "/envs/*"]
+    directories: ["/", "/envs/*"]
+    # envs/<mô-hình>/requirements.txt do T-06/T-07 tạo
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 3
     labels: ["dependencies"]

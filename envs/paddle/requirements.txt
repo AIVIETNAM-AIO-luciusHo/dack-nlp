@@ -1,0 +1,8 @@
+# uv venv envs/paddle --python 3.12
+# uv pip install --python envs/paddle/bin/python -r envs/paddle/requirements.txt \
+#   --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cu126/ --index-strategy unsafe-best-match
+# Chạy: PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_orig --split val
+paddlepaddle-gpu==3.3.1
+paddleocr==3.8.0
+paddlex==3.8.0
+numpy==2.3.5
