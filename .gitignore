@@ -233,7 +233,8 @@ my-docs/
 work/
 
 # Môi trường riêng từng mô hình OCR và trọng số
-envs/*/
+envs/*/*
+!envs/*/requirements.txt
 *.pt
 *.pth
 *.onnx
