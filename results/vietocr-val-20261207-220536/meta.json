@@ -1,0 +1,20 @@
+{
+  "run_id": "vietocr-val-20261207-220536",
+  "model": "vietocr",
+  "weights": "vgg_transformer@vietocr-0.3.13:380512193a8b6cbf",
+  "command": "python -m benchmark.run --model vietocr --split val",
+  "commit": "292dbc353dddb840ec5394e19968c5e412a12bb1",
+  "dirty": true,
+  "date": "2026-12-07T22:05:36",
+  "seed": 42,
+  "split": "val",
+  "limit": null,
+  "n": 3518,
+  "split_sha256": "67e0338f857a4a4d6e840e058d0a60de13349abeb499084e65162a3e6c2ebb3c",
+  "hardware": {
+    "cpu": "x86_64",
+    "python": "3.12.14",
+    "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 6144 MiB"
+  }
+}
