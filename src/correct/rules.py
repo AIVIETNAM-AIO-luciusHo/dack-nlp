@@ -24,7 +24,7 @@ CACHE = Path("work/correct_cache.pkl")
 WORD = re.compile(r"[^\W\d_]+")
 
 # Tham số (T-10 chỉnh trên val)
-PARAMS = {"min_count": 5, "lam": 1.0, "margin": 8.0}
+PARAMS = {"min_count": 2, "lam": 1.5, "margin": 14.0}  # T-10: lưới 45 cấu hình trên val VietOCR, CER sau sửa thấp nhất với clean_changed<=10%
 
 
 def strip_marks(s):
