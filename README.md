@@ -11,7 +11,17 @@ pip install -r requirements.txt
 pytest            # chạy test (CPU)
 bash scripts/repo_guard.sh   # kiểm tra không có dữ liệu/trọng số trong git
 ```
-Mô hình OCR dùng môi trường riêng `envs/<tên>/` (xem README của từng mô hình khi có).
+Mỗi mô hình OCR có môi trường riêng `envs/<tên>/` (gói nặng xung đột nhau); lệnh dựng nằm đầu `envs/<tên>/requirements.txt`. Cần GPU NVIDIA, wheel CUDA 12.6.
+```bash
+# PaddleOCR (PP-OCRv6)
+uv venv envs/paddle --python 3.12
+uv pip install --python envs/paddle/bin/python -r envs/paddle/requirements.txt \
+  --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cu126/ --index-strategy unsafe-best-match
+# VietOCR
+uv venv envs/vietocr --python 3.12
+uv pip install --python envs/vietocr/bin/python -r envs/vietocr/requirements.txt \
+  --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match
+```
 
 ## Cấu trúc
 `src/{data,eval,ocr,correct}` mã nguồn · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
@@ -19,4 +29,19 @@ Mô hình OCR dùng môi trường riêng `envs/<tên>/` (xem README của từn
 Dữ liệu (`my-docs/`) và trọng số không đưa vào git.
 
 ## Tái lập kết quả
-Lệnh tái lập từng dòng của bảng sẽ được bổ sung ở T-14.
+Dữ liệu giải nén ở `my-docs/data/data/` (không có trong git). Chạy từ thư mục gốc repo:
+```bash
+PYTHONPATH=. envs/paddle/bin/python  -m benchmark.run --model paddleocr_orig --split test
+PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr        --split test
+python -m src.pipeline <ảnh dòng> --ocr vietocr     # OCR + sửa dấu (chạy bằng python của env mô hình)
+```
+Mỗi lần chạy ghi `results/<run-id>/{meta,metrics,predictions}`. Tham số chọn trên **val**, số báo cáo trên **test**. Chỉ một job GPU tại một thời điểm (RTX 3050 6 GB).
+
+| Mô hình | Sửa dấu | CER test | WER test | Lệnh |
+|---|---|---|---|---|
+| PaddleOCR PP-OCRv6 gốc | không | | | |
+| PaddleOCR PP-OCRv6 gốc | luật+tần suất | | | |
+| VietOCR vgg_transformer | không | | | |
+| VietOCR vgg_transformer | luật+tần suất | | | |
+
+(Bảng và lệnh chính xác điền khi T-13 xong, đúng lệnh tester đã chạy.)
