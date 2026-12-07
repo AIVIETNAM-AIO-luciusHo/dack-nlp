@@ -23,6 +23,8 @@ uv pip install --python envs/vietocr/bin/python -r envs/vietocr/requirements.txt
   --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match
 ```
 
+**VietOCR trên máy sạch:** config đã nằm trong repo (`src/ocr/vietocr_cfg/`), nhưng trọng số vẫn tải từ `vocr.vn` (chứng chỉ TLS hết hạn, không tắt kiểm tra). Hãy đặt sẵn file trọng số vgg_transformer tại `/tmp/vgg_transformer.pth` (sha256 `380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59`) để thư viện bỏ qua bước tải; copy từ máy đã có cache.
+
 ## Cấu trúc
 `src/{data,eval,ocr,correct}` mã nguồn · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
 
