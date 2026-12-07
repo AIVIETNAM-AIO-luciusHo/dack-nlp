@@ -10,11 +10,14 @@ from vietocr.tool.predictor import Predictor
 from vietocr.tool.utils import download_weights
 
 CONFIG = "vgg_transformer"
+CFG_DIR = Path(__file__).parent / "vietocr_cfg"  # base.yml + vgg-transformer.yml từ pbcquoc/vietocr
 
 
 class Model:
     def __init__(self):
-        cfg = Cfg.load_config_from_name(CONFIG)
+        # Config vendor trong repo: vocr.vn có chứng chỉ hết hạn nên load_config_from_name lỗi SSL.
+        cfg = Cfg.load_config_from_file(CFG_DIR / "base.yml")
+        cfg.update(Cfg.load_config_from_file(CFG_DIR / "vgg-transformer.yml"))
         cfg["weights"] = w = download_weights(cfg["weights"])  # URL -> file cục bộ (/tmp, có cache) để băm
         cfg["device"] = "cuda" if torch.cuda.is_available() else "cpu"
         cfg["predictor"]["beamsearch"] = False
