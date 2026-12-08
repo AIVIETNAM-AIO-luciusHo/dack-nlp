@@ -1,29 +1,47 @@
-# DeepSeek-OCR trên 20 ảnh dòng tiếng Việt
+# DeepSeek-OCR trên 20 ảnh dòng tiếng Việt · Issue #35
 
-## Trạng thái thử nghiệm #35
+**Khuyến nghị chạy FP16 trên Kaggle T4 cho tập con.** Trong lần thử này, mô hình đọc được cả 20 ảnh nhưng không dòng nào khớp hoàn toàn. Mẫu gồm 20 đường dẫn đầu của tập validation, theo thứ tự lưu trong split. Đây là phép thử khả thi, chưa đủ để suy rộng CER cho toàn tập test.
 
-Máy chuẩn bị dữ liệu có AMD Radeon Graphics và PyTorch bản CPU. Chưa có lần suy luận CUDA nào trên 20 ảnh. CER, giây/ảnh, VRAM đỉnh, năm ví dụ OCR và khả năng chạy 4/8-bit hoặc trên RTX 3050 6 GB đang chờ đo.
+| Chế độ | Kết quả trên một Tesla T4 | CER | Giây/ảnh | VRAM đỉnh PyTorch |
+|---|---|---:|---:|---|
+| FP16 | 20/20 ảnh | 44.60% | 0.874 | 6594.8 MiB cấp phát, 6686 MiB giữ chỗ |
+| 8-bit | bitsandbytes dừng tại phép nhân int8 do số chiều ma trận | — | — | — |
+| 4-bit | Lỗi `masked_scatter_` khi ghép embedding ảnh và chữ, hai tensor có kiểu Half và Float | — | — | — |
 
-Ưu tiên thử trên GPU Kaggle hoặc Colab trước. Bộ suy luận chính thức dùng CUDA và autocast BF16. Ghi tên GPU thực tế cho mỗi lần thử. Kết luận về máy nhóm cần một lần chạy trực tiếp trên RTX 3050. [Mã suy luận của DeepSeek](https://huggingface.co/deepseek-ai/DeepSeek-OCR/blob/9f30c71f441d010e5429c532364a86705536c53a/modeling_deepseekocr.py)
+Thiết lập Kaggle có hai T4, mỗi GPU 15.360 MiB. Notebook dùng GPU 0. Bộ nhớ cấp phát đỉnh của FP16 vượt 6.144 MiB của RTX 3050 6 GiB khoảng 451 MiB. Vì vậy nhóm nên dùng T4 cho cấu hình đã đo. Chưa chạy trực tiếp trên RTX 3050. Hai phép thử lượng tử hóa gặp lỗi tương thích trong cấu hình này trước khi có kết quả CER.
 
-## Tái lập
+CER bằng 351 phép sửa ký tự trên 787 ký tự tham chiếu sau chuẩn hóa NFC. WER đạt 87.57%. Thời gian gồm lần suy luận đầu, có đồng bộ CUDA và loại thời gian tải mô hình. Bộ nhớ đỉnh tính từ lúc bắt đầu nạp trọng số và chỉ bao gồm phần PyTorch theo dõi. [Số đo FP16](../../results/deepseek-ocr-val20-fp16-20261208-181031-098089/metrics.json) · [20 dự đoán](../../results/deepseek-ocr-val20-fp16-20261208-181031-098089/predictions.csv)
 
-Dùng bản DeepSeek-OCR gốc, revision `9f30c71f441d010e5429c532364a86705536c53a`. Chạy từ gốc repo trong môi trường Linux GPU riêng, Python 3.12, với driver hỗ trợ CUDA 11.8. Lệnh dưới đây chọn attention `eager` để thử trên nhiều loại GPU và tránh bước biên dịch FlashAttention. Cấu hình Small dùng ảnh 640 × 640, tắt crop, prompt văn bản thuần và batch size 1. [Model card](https://huggingface.co/deepseek-ai/DeepSeek-OCR/tree/9f30c71f441d010e5429c532364a86705536c53a)
+Để kiểm tra lại CER, ghép cột `path` của CSV trong repo với nhãn tương ứng trong `labels.txt` của lớp rồi gọi `src.eval.metrics.cer(nhãn, dự_đoán)` theo thứ tự của CSV. Notebook lưu cả cột nhãn trong ZIP kết quả riêng của người chạy.
 
-```bash
-python -m pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu118
-python -m pip install transformers==4.46.3 tokenizers==0.20.3 accelerate==1.6.0 bitsandbytes==0.45.5 einops addict easydict matplotlib pillow
-nvidia-smi
-DATA=archive/data/data  # trên Kaggle/Colab, đổi thành thư mục chứa labels.txt và images/
-for mode in bf16 8bit 4bit; do
-  python -m benchmark.deepseek_probe --data "$DATA" --mode "$mode"
-done
+## Năm ví dụ FP16
+
+| Ảnh | Nhãn | DeepSeek-OCR |
+|---|---|---|
+| 000001.jpg | Qua ngoại 40 tuổi sấp đi mới xứng tâm (vừa lòng). Ngoại | Ởa ngoài đá trời sạp đi mới xung tâm (tra lòng), Nơơ |
+| 000025.jpg | khiến người gạt lụy mà cười, vả đặng tài lợi tự nhiên, | "Khiến người quá tụy mùa cười, và chẳng khí tới tư nhừa." |
+| 000029.jpg | là sách thuật-học, lý-học, chuyên về chủ-nghĩa bốc-phệ, | Ở sao thường được lấy lọc, chưa trên các cơ sở phát hiện được |
+| 000041.jpg | nghĩ điều chi. Đầu dủ sẽ gật. Tiếng khê, mắt né | Nghĩ đi đâu còn: = Đâu còn sợ cát, = Tưởng khác, mất lẽ = |
+| 000046.jpg | thật biết dễ làm. Bằng nói chẳng cầu thầy, đạo đã | Ở đây biết đẻ lừa. Đồng ruột chăng câu thảy, dạo đó |
+
+## Tái lập trên Kaggle
+
+Import [notebook đã chạy](deepseek-t4.ipynb), gắn dataset riêng chứa `deepseek-val20.zip`, bật Internet, chọn GPU T4 rồi chạy các ô theo thứ tự. Notebook giữ bản DeepSeek-OCR gốc ở revision `9f30c71f441d010e5429c532364a86705536c53a`, chuyển các phép ép BF16 trong bản sao mã suy luận sang FP16 và dùng eager attention. Chế độ Small sử dụng ảnh 640 × 640, batch 1, tắt crop và prompt `<image>\nFree OCR.`. Mỗi cấu hình chạy trong một tiến trình riêng. Ô cuối tạo `issue35-results.zip`.
+
+Để tạo lại ZIP đầu vào, chạy đoạn Python sau từ gốc repo ở commit `0b1ebcd` với bộ dữ liệu lớp đã giải nén.
+
+```python
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from benchmark.run import load_split
+
+data = Path("archive/data/data")
+paths, labels = load_split(data, "splits", "val", 20)
+with ZipFile("deepseek-val20.zip", "w", ZIP_DEFLATED) as bundle:
+    for name in ("benchmark/__init__.py", "benchmark/run.py", "benchmark/deepseek_probe.py",
+                 "src/__init__.py", "src/eval/__init__.py", "src/eval/metrics.py", "splits/val.txt"):
+        bundle.write(name, name)
+    bundle.writestr("data/labels.txt", "".join(f"{p}\t{r}\n" for p, r in zip(paths, labels)))
+    for path in paths:
+        bundle.write(data / path, "data/" + path)
 ```
-
-Mỗi cấu hình chạy trong tiến trình riêng trên GPU 0, dùng đúng 20 đường dẫn đầu của `splits/val.txt`. Có thể gắn riêng 20 ảnh này cùng 20 dòng nhãn tương ứng, giữ nguyên đường dẫn tương đối. Giữ nguyên thứ tự mẫu giữa các máy.
-
-## Đọc kết quả
-
-Mỗi lần chạy ghi một thư mục riêng trong `results/`. Khi đọc đủ 20 ảnh, `metrics.json` chứa CER mức corpus sau chuẩn hóa NFC, thời gian trung bình (gồm lần suy luận đầu, đã đồng bộ CUDA, loại thời gian nạp mô hình) và mức bộ nhớ GPU đỉnh PyTorch cấp phát/giữ chỗ từ khi bắt đầu nạp mô hình, tính bằng MiB. Driver và thư viện ngoài bộ cấp phát PyTorch có thể dùng thêm VRAM.
-
-`predictions.csv` chứa cả 20 kết quả. Trường `examples` trong `metrics.json` chọn tối đa hai dòng khớp hoàn toàn rồi bổ sung các dòng sai và các dòng còn lại cho đủ năm ví dụ. Khi một chế độ lỗi, xem GPU, phiên bản và lỗi trong `meta.json`. CER chỉ có ý nghĩa khi chạy hết mẫu. Dùng số đo này để ước lượng thời gian chạy split lớn hơn. Bảng CER cuối kỳ cần kết quả trên test riêng.

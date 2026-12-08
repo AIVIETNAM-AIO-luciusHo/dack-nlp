@@ -1,0 +1,41 @@
+{
+  "cer": 0.44599745870393903,
+  "wer": 0.8757396449704142,
+  "exact": 0.0,
+  "n": 20,
+  "sec_per_image": 0.8736097918500008,
+  "peak_allocated_mib": 6594.8232421875,
+  "peak_reserved_mib": 6686.0,
+  "examples": [
+    {
+      "path": "images/000001.jpg",
+      "label": "Qua ngoại 40 tuổi sấp đi mới xứng tâm (vừa lòng). Ngoại",
+      "prediction": "Ởa ngoài đá trời sạp đi mới xung tâm (tra lòng), Nơơ",
+      "exact": false
+    },
+    {
+      "path": "images/000025.jpg",
+      "label": "khiến người gạt lụy mà cười, vả đặng tài lợi tự nhiên,",
+      "prediction": "\"Khiến người quá tụy mùa cười, và chẳng khí tới tư nhừa.\"",
+      "exact": false
+    },
+    {
+      "path": "images/000029.jpg",
+      "label": "là sách thuật-học, lý-học, chuyên về chủ-nghĩa bốc-phệ,",
+      "prediction": "Ở sao thường được lấy lọc, chưa trên các cơ sở phát hiện được",
+      "exact": false
+    },
+    {
+      "path": "images/000041.jpg",
+      "label": "nghĩ điều chi. Đầu dủ sẽ gật. Tiếng khê, mắt né",
+      "prediction": "Nghĩ đi đâu còn: = Đâu còn sợ cát, = Tưởng khác, mất lẽ =",
+      "exact": false
+    },
+    {
+      "path": "images/000046.jpg",
+      "label": "thật biết dễ làm. Bằng nói chẳng cầu thầy, đạo đã",
+      "prediction": "Ở đây biết đẻ lừa. Đồng ruột chăng câu thảy, dạo đó",
+      "exact": false
+    }
+  ]
+}
