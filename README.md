@@ -3,6 +3,18 @@
 Đồ án cuối kỳ: ảnh dòng chữ → OCR → sửa lỗi dấu, đo CER trên tập test tự chia.
 Quy trình làm việc: [docs/WORKFLOW.md](docs/WORKFLOW.md). Đặc tả MVP: [specs/001-mvp-ocr-correction](specs/001-mvp-ocr-correction).
 
+
+## Thành viên nhóm 
+ Họ và tên | MSSV | Email sinh viên |
+| --- | --- | --- | 
+| **Hồ Văn Lực** | `24120374` | 24120374@student.hcmus.edu.vn | 
+| **Vũ Minh Quang** | `24120128` | 24120128@student.hcmus.edu.vn |
+| **Mạnh Trọng Kiên** | `22120167` | 22120167@student.hcmus.edu.vn | 
+| **Phạm Đức Toàn** | `24120467` | 24120467@student.hcmus.edu.vn | 
+
+
+---
+
 ## Dựng môi trường (Python 3.12)
 ```bash
 python3.12 -m venv .venv
