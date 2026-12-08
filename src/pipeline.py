@@ -1,6 +1,6 @@
 """OCR dòng chữ -> sửa dấu. python -m src.pipeline <ảnh dòng> [--ocr vietocr]
 
-shortcut: OCR mặc định đặt cứng; sau T-08/T-10 sửa DEFAULT_OCR thành mô hình có CER val thấp nhất.
+DEFAULT_OCR = VietOCR: CER val thấp nhất (0.0365 vs PaddleOCR 0.133), T-08. correct() trung tính với VietOCR (T-10).
 """
 import argparse
 import importlib

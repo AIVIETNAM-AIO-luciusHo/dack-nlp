@@ -41,3 +41,7 @@ def test_pipeline_blank_image_no_crash(tiny, tmp_path):
             return [""]
 
     assert pipeline.run(img, model=EmptyOCR()) == ""
+
+
+def test_default_ocr_is_best_on_val():
+    assert pipeline.DEFAULT_OCR == "vietocr"  # CER val 0.0365 < paddleocr_orig 0.133 (T-08)
