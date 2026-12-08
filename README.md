@@ -37,6 +37,26 @@ uv pip install --python envs/vietocr/bin/python -r envs/vietocr/requirements.txt
 
 **VietOCR trên máy sạch:** config đã nằm trong repo (`src/ocr/vietocr_cfg/`), nhưng trọng số vẫn tải từ `vocr.vn` (chứng chỉ TLS hết hạn, không tắt kiểm tra). Hãy đặt sẵn file trọng số vgg_transformer tại `/tmp/vgg_transformer.pth` (sha256 `380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59`) để thư viện bỏ qua bước tải; copy từ máy đã có cache.
 
+## Fine-tune VietOCR (T-16)
+VietOCR gốc cắt ảnh ở rộng 512 px (dòng của dữ liệu này rộng ~570 px ở cao 32) và thiếu `–“”—«»•ç`. Bản fine-tune dùng rộng tối đa 1024, vocab mở rộng, AMP, 32 000 bước, batch 16 (~2 giờ, RTX 3050 6 GB, ~71 ảnh/s). Trọng số **không nằm trong git**; tạo lại:
+```bash
+mkdir -p work/ft work/vt && python3 - <<'PY'   # danh sách (ảnh<TAB>nhãn), bỏ dòng có ký tự ngoài vocab mở rộng
+import re
+v = re.search(r"vocab: '(.*)'\n", open("src/ocr/vietocr_cfg/base.yml", encoding="utf-8").read()).group(1).replace("''", "'")
+V = set(v + "–“”—«»•ç")
+lab = dict(l.split("\t", 1) for l in open("my-docs/data/data/labels.txt", encoding="utf-8").read().splitlines())
+for name, split, n in (("train_ext_list", "train", None), ("val500_ext_list", "val", 500)):
+    ps = open(f"splits/{split}.txt").read().split()[:n]
+    rows = [f"{p}\t{lab[p]}" for p in ps if all(c in V for c in lab[p])]
+    open(f"work/ft/{name}.txt", "w", encoding="utf-8").write("\n".join(rows) + "\n")
+PY
+cd work/vt && PYTHONPATH=../.. ../../envs/vietocr/bin/python -m src.ocr.vietocr_train --iters 32000 --valid-every 4000 \
+  --train-list $PWD/../ft/train_ext_list.txt --val-list $PWD/../ft/val500_ext_list.txt --out $PWD/out   # chạy ở work/vt: lmdb tạo tại chỗ
+mkdir -p ../vietocr_ft && cp out/last.pth ../vietocr_ft/best.pth   # last.pth có CER val thấp hơn best.pth (xem dưới)
+cd ../.. && PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split val
+```
+Kết quả val (3518 ảnh, chọn checkpoint theo val): `last.pth` CER **0,0030**, `best.pth` (theo acc val500) CER 0,0035, gốc 0,0365. sha256 trọng số dùng: `9098cf4b9f1f28dd3646686edc6614d5c1e9b5a3e64df7a2ecb3b096fa26dd42`. Test chỉ chạy một lần ở T-17.
+
 ## Cấu trúc
 `src/{data,eval,ocr,correct}` mã nguồn · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
 
