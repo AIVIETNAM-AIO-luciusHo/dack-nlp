@@ -1,0 +1,29 @@
+{
+  "model": "deepseek-ai/DeepSeek-OCR",
+  "compute_dtype": "fp16",
+  "attention": "eager",
+  "driver_base_commit": "0b1ebcd",
+  "revision": "9f30c71f441d010e5429c532364a86705536c53a",
+  "mode": "4bit",
+  "split": "val",
+  "limit": 20,
+  "seed": 42,
+  "split_sha256": "057407b76e17ab8df1a504e4a9aa8ecb5bbd335af883850cfe338f8b8bc52274",
+  "hardware": {
+    "cpu": "x86_64",
+    "python": "3.12.3",
+    "os": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "gpu": "Tesla T4, 15360 MiB\nTesla T4, 15360 MiB"
+  },
+  "commit": "",
+  "command": "python -m benchmark.deepseek_t4 --data data --mode 4bit --out /kaggle/working/issue35-20261208-181030",
+  "packages": {
+    "torch": "2.6.0+cu118",
+    "torchvision": "0.21.0+cu118",
+    "transformers": "4.46.3",
+    "accelerate": "1.6.0",
+    "bitsandbytes": "0.45.5"
+  },
+  "status": "failed",
+  "error": "RuntimeError: masked_scatter_: expected self and source to have same dtypes but got Half and Float"
+}
