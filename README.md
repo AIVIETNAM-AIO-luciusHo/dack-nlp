@@ -71,11 +71,16 @@ python -m src.pipeline <ảnh dòng> --ocr vietocr     # OCR + sửa dấu (ch�
 ```
 Mỗi lần chạy ghi `results/<run-id>/{meta,metrics,predictions}`. Tham số chọn trên **val**, số báo cáo trên **test**. Chỉ một job GPU tại một thời điểm (RTX 3050 6 GB).
 
-| Mô hình | Sửa dấu | CER test | WER test | Lệnh |
-|---|---|---|---|---|
-| PaddleOCR PP-OCRv6 gốc | không | | | |
-| PaddleOCR PP-OCRv6 gốc | luật+tần suất | | | |
-| VietOCR vgg_transformer | không | | | |
-| VietOCR vgg_transformer | luật+tần suất | | | |
+Kết quả trên **test** (3518 dòng; tham số chọn trên val, test chạy một lần; chi tiết và kiểm tra rò rỉ: [results/MVP_TABLE.md](results/MVP_TABLE.md)):
 
-(Bảng và lệnh chính xác điền khi T-13 xong, đúng lệnh tester đã chạy.)
+| Hệ thống | CER | WER | Exact |
+|---|---|---|---|
+| PaddleOCR gốc (PP-OCRv6) | 0,1345 | 0,5335 | 0,0338 |
+| VietOCR (vgg_transformer) | 0,0376 | 0,1247 | 0,3877 |
+| VietOCR + sửa dấu bằng luật | 0,0376 | 0,1234 | 0,3943 |
+| **VietOCR fine-tune** (rộng 1024, vocab mở rộng) | **0,0033** | 0,0156 | 0,8971 |
+| PaddleOCR fine-tune | chưa đạt (CER val 300 ảnh 0,66; xem `handoff/coder/QUESTIONS.md`) | | |
+
+Lệnh từng dòng (chạy từ gốc repo; `--split test`): PaddleOCR gốc và VietOCR như trên; sửa dấu = `correct()` áp lên dự đoán VietOCR (`python -m benchmark.mvp_table`; dòng này dùng tham số T-10 `{"min_count": 2, "lam": 1.5, "margin": 14.0}`, sau T-18 phải truyền tường minh vì `PARAMS` mặc định đã no-op); VietOCR fine-tune cần trọng số tạo lại theo mục "Fine-tune VietOCR": `VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test`.
+
+**Về sửa dấu:** chỉ khoảng 17–23% lỗi ký tự của VietOCR gốc là thuần dấu (1262/5472 trên val, tính cả đ↔d và dấu mũ/râu), nên bộ sửa có trần cải thiện thấp: trên test chỉ giảm WER 0,1247 → 0,1234, CER không đổi. Trên VietOCR fine-tune (CER val 0,0030) mọi tham số đều làm xấu đi (nhãn có chính tả cổ như "nghiã"), nên `PARAMS` được chốt no-op (T-18).
