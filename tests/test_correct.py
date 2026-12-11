@@ -36,3 +36,8 @@ def test_unknown_word_untouched(tiny):
 def test_params_override(tiny):
     # min_count cao: "tuổi"(400) coi là lạ nhưng vẫn là ứng viên tốt nhất -> không đổi
     assert rules.correct("tuổi", {"min_count": 10_000}) == "tuổi"
+
+
+def test_default_params_are_noop(tiny, monkeypatch):
+    monkeypatch.undo()  # bỏ PARAMS bật sửa của fixture: PARAMS thật (T-18) không được đổi văn bản
+    assert rules.correct("toi hoc nghiã") == "toi hoc nghiã"

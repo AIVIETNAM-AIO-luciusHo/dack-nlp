@@ -15,4 +15,5 @@ def tiny(tmp_path, monkeypatch):
     s.mkdir()
     for n in ("val", "test"):
         (s / f"{n}.txt").write_text("images/a.jpg\n", encoding="utf-8")
+    monkeypatch.setattr(rules, "PARAMS", {"min_count": 2, "lam": 1.5, "margin": 14.0})  # PARAMS thật là no-op (T-18); test cần bật sửa
     monkeypatch.setattr(rules, "_MODEL", rules.build(d, s, tmp_path / "c.pkl"))
