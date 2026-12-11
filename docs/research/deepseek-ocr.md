@@ -1,4 +1,44 @@
-# DeepSeek-OCR trên 20 ảnh dòng tiếng Việt · Issue #35
+# DeepSeek-OCR trên ảnh dòng tiếng Việt
+
+## T-20 · Đánh giá trên toàn bộ val và test
+
+Trên **3.518 ảnh test**, DeepSeek-OCR FP16 đạt **CER 6,77%**. Cùng tập test, VietOCR gốc đạt 3,76% và PaddleOCR gốc đạt 13,45%. CER của DeepSeek-OCR cao hơn VietOCR 3,01 điểm phần trăm và thấp hơn PaddleOCR 6,68 điểm phần trăm. [VietOCR](../../results/vietocr-test-20261207-221055/metrics.json) · [PaddleOCR](../../results/paddleocr_orig-test-20261206-215646/metrics.json)
+
+### Chọn cấu hình trên validation
+
+Bốn lần chạy dùng cùng 200 đường dẫn đầu tiên trong `splits/val.txt`, mỗi ảnh một lần cho từng cấu hình, trên một Tesla T4. Tất cả prompt bắt đầu bằng token `<image>` và một ký tự xuống dòng. Bảng ghi phần prompt sau tiền tố đó. Mọi cấu hình đều dùng FP16, tắt crop và giữ nguyên chuỗi do hàm suy luận trả về. [Danh sách 200 ảnh và kết quả chọn cấu hình](../../results/deepseek-ocr-val-20261210-224250/meta.json)
+
+| Prompt | base_size = image_size | CER trên 200 ảnh |
+|---|---:|---:|
+| `Free OCR.` | 640 | 525,52% |
+| `Free OCR.` | 1024 | **7,50%** |
+| `OCR this image.` | 1024 | 9,22% |
+| `<\|grounding\|>OCR this image.` | 1024 | 159,18% |
+
+CER có thể vượt 100% khi khoảng cách chỉnh sửa lớn hơn tổng số ký tự nhãn, chẳng hạn khi mô hình sinh thêm văn bản. Notebook chọn CER thấp nhất rồi cố định prompt `Free OCR.` và kích thước 1024 cho cả hai tập. ZIP chứa một run toàn bộ val, tiếp theo là một run toàn bộ test.
+
+| Tập | Ảnh | CER | WER | Dòng khớp hoàn toàn | Giây/ảnh | VRAM đỉnh PyTorch | Lỗi suy luận |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Val](../../results/deepseek-ocr-val-20261210-224250/metrics.json) | 3.518 | 6,60% | 12,56% | 38,35% | 0,958 | 6.928,3 MiB | 0 |
+| [Test](../../results/deepseek-ocr-test-20261210-233902/metrics.json) | 3.518 | 6,77% | 13,18% | 35,84% | 0,968 | 6.928,3 MiB | 0 |
+
+[Notebook Kaggle](deepseek-full.ipynb) kiểm tra danh sách ảnh theo commit lưu trong metadata, ghi checkpoint mỗi 200 ảnh và chấm bằng `src.eval.metrics.all_metrics` sau chuẩn hóa NFC. Thời gian là trung bình suy luận theo block có đồng bộ CUDA. VRAM là mức cấp phát đỉnh do PyTorch đo. Dataset riêng tư cần chứa `images/`, `labels.txt` và `splits/{val,test}.txt`, ở dạng đã giải nén hoặc trong `deepseek-val-test.zip`.
+
+### Ví dụ lỗi trên test
+
+CSV trong bản nháp có hai cột `path,prediction`. Có thể ghép `path` với `labels.txt` của lớp để tái tính kết quả. Bản Kaggle riêng giữ đủ ba cột.
+
+| Mã ảnh | Lỗi quan sát được |
+|---|---|
+| 000018.jpg | Đổi dấu ở hai âm tiết liên tiếp |
+| 000040.jpg | Nhận một chữ thành hai ký tự và làm mất dấu |
+| 000048.jpg | Nhầm thanh hỏi và thanh huyền |
+| 000115.jpg | Đổi cả phụ âm đầu lẫn thanh điệu |
+| 002857.jpg | Sinh biểu thức toán thay cho một cụm chữ ngắn |
+| 003353.jpg | Thay gạch nối bằng khoảng trắng |
+
+## P-03 · Thử khả thi trên 20 ảnh validation (#35)
+
 
 **Khuyến nghị chạy FP16 trên Kaggle T4 cho tập con.** Trong lần thử này, mô hình đọc được cả 20 ảnh nhưng không dòng nào khớp hoàn toàn. Mẫu gồm 20 đường dẫn đầu của tập validation, theo thứ tự lưu trong split. Đây là phép thử khả thi, chưa đủ để suy rộng CER cho toàn tập test.
 
