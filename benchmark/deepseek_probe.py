@@ -18,7 +18,20 @@ MODEL = "deepseek-ai/DeepSeek-OCR"
 REVISION = "9f30c71f441d010e5429c532364a86705536c53a"
 
 
-def probe(data, mode):
+def fp16_snapshot(directory):
+    from huggingface_hub import snapshot_download
+
+    root = Path(snapshot_download(MODEL, revision=REVISION, local_dir=directory,
+                                  allow_patterns=["*.py", "*.json", "*.safetensors", "*.model", "*.txt"]))
+    implementation = root / "modeling_deepseekocr.py"
+    source = implementation.read_text(encoding="utf-8")
+    if "torch.bfloat16" not in source:
+        raise RuntimeError("Expected BF16 casts in the pinned model implementation")
+    implementation.write_text(source.replace("torch.bfloat16", "torch.float16"), encoding="utf-8")
+    return root
+
+
+def probe(data, mode, model_source=MODEL):
     import torch
     from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 
@@ -28,9 +41,9 @@ def probe(data, mode):
     if not torch.cuda.is_available():
         raise RuntimeError("DeepSeek-OCR cần GPU CUDA.")
     options = {"revision": REVISION, "trust_remote_code": True}
-    tokenizer = AutoTokenizer.from_pretrained(MODEL, **options)
+    tokenizer = AutoTokenizer.from_pretrained(model_source, **options)
     quant = None
-    if mode != "bf16":
+    if mode in ("4bit", "8bit"):
         quant = BitsAndBytesConfig(
             load_in_4bit=mode == "4bit",
             load_in_8bit=mode == "8bit",
@@ -38,9 +51,9 @@ def probe(data, mode):
         )
     torch.cuda.reset_peak_memory_stats()
     model = AutoModel.from_pretrained(
-        MODEL,
+        model_source,
         **options,
-        torch_dtype=torch.bfloat16,
+        torch_dtype=torch.float16 if mode == "fp16" else torch.bfloat16,
         device_map={"": 0},
         attn_implementation="eager",
         use_safetensors=True,
@@ -86,9 +99,12 @@ def probe(data, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path)
-    parser.add_argument("--mode", choices=["bf16", "8bit", "4bit"], required=True)
+    parser.add_argument("--mode", choices=["fp16", "bf16", "8bit", "4bit"], required=True)
     parser.add_argument("--out", type=Path, default=Path("results"))
     a = parser.parse_args()
+    commit = _cmd("git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "HEAD")
+    if not commit:
+        parser.error("Run the probe from a Git checkout so meta.json can identify the revision.")
     out = a.out / f"deepseek-ocr-val20-{a.mode}-{datetime.now():%Y%m%d-%H%M%S-%f}"
     out.mkdir(parents=True)
     meta = {
@@ -100,7 +116,7 @@ def main():
         "seed": SEED,
         "split_sha256": sha256("splits/val.txt"),
         "hardware": hardware(),
-        "commit": _cmd("git", "rev-parse", "HEAD"),
+        "commit": commit,
         "command": shlex.join(
             ["python", "-m", "benchmark.deepseek_probe", *sys.argv[1:]]
         ),
@@ -116,7 +132,9 @@ def main():
                 "bitsandbytes",
             )
         }
-        metrics, rows = probe(a.data, a.mode)
+        with tempfile.TemporaryDirectory() as scratch:
+            source = fp16_snapshot(scratch) if a.mode == "fp16" else MODEL
+            metrics, rows = probe(a.data, a.mode, source)
         with (out / "predictions.csv").open("w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(["path", "label", "prediction"])
