@@ -3,6 +3,8 @@ import unicodedata
 
 from src.correct import rules
 
+REAL_PARAMS = dict(rules.PARAMS)  # trước khi fixture `tiny` thay bằng tham số bật sửa
+
 CLEAN = ["tôi đi học", "ngoại tuổi", "Tôi ĐI học.", "tôi, đi (học) 1930 !", "  tôi   đi\thọc  ", "xyz qwe"]
 BROKEN = ["toi di hoc", "NGOAI tuoi", "Toi hoc, ngoai.", "toi   ngoai 12"]
 
@@ -39,5 +41,5 @@ def test_params_override(tiny):
 
 
 def test_default_params_are_noop(tiny, monkeypatch):
-    monkeypatch.undo()  # bỏ PARAMS bật sửa của fixture: PARAMS thật (T-18) không được đổi văn bản
+    monkeypatch.setattr(rules, "PARAMS", REAL_PARAMS)  # PARAMS thật (T-18) không được đổi văn bản
     assert rules.correct("toi hoc nghiã") == "toi hoc nghiã"
