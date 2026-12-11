@@ -1,7 +1,7 @@
 """Khởi tạo fine-tune PP-OCRv6 small rec cho vi_dict (T-15): chép hàng fc của CTC cho ký tự trùng từ điển v6, ký tự mới để ngẫu nhiên.
 
 Chạy trong envs/paddle, từ work/PaddleOCR (cần ppocr):
-python ../../src/ocr/paddleocr_ft_init.py <pretrained.pdparams> <vi_dict.txt> <out.pdparams>
+python ../../src/ocr/paddleocr_ft_init.py <pretrained.pdparams> <vi_dict.txt> <out.pdparams> [dict_của_pretrained]
 (v6 gốc thiếu hầu hết chữ Việt xếp chồng dấu như ạ ậ ệ ... nên đầu CTC phải đổi từ điển.)
 """
 import sys
@@ -11,7 +11,7 @@ import paddle
 from ppocr.postprocess.rec_postprocess import CTCLabelDecode
 
 src, vi_dict, out = sys.argv[1:4]
-V6 = "ppocr/utils/dict/ppocrv6_dict.txt"
+V6 = sys.argv[4] if len(sys.argv) > 4 else "ppocr/utils/dict/ppocrv6_dict.txt"  # từ điển của mô hình tiền huấn luyện
 old = CTCLabelDecode(character_dict_path=V6, use_space_char=True).character
 new = CTCLabelDecode(character_dict_path=vi_dict, use_space_char=True).character
 sd = paddle.load(src)
