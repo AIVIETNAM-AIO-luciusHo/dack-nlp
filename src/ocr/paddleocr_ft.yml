@@ -54,15 +54,15 @@ Architecture:
       - CTCHead:
           Neck:
             name: lightsvtr
-            dims: 192
+            dims: 120
             depth: 2
-            mlp_ratio: 4.0
+            mlp_ratio: 2.0
             local_kernel: 7
             use_guide: false
           Head:
             fc_decay: 0.00001
       - NRTRHead:
-          nrtr_dim: 512
+          nrtr_dim: 384
           max_text_length: *max_text_length
 
 Loss:
