@@ -1,0 +1,40 @@
+# Giao diện demo: ảnh trang sách → văn bản
+
+Tải ảnh hoặc chụp bằng camera một trang sách, bấm **Đọc**. Ứng dụng sẽ:
+1. Tách trang thành các dòng (`src.page.lines.split_lines`).
+2. Đưa từng dòng qua OCR rồi sửa dấu (`src.pipeline.run(path, model=...)`).
+3. Hiện văn bản trước và sau khi sửa dấu, thời gian từng bước, ảnh trang có khung từng dòng, và nút tải file `.txt`.
+
+Cách tách dòng và số liệu đo: [docs/research/page-lines.md](../docs/research/page-lines.md).
+
+## Chạy với OCR giả (không cần mô hình, chạy trên CPU)
+Chạy từ thư mục gốc của repo:
+```bash
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r web/requirements.txt
+streamlit run web/app.py             # mở http://localhost:8501
+```
+Ở thanh bên, chọn **OCR giả**. OCR giả trả về một câu cố định, cố ý có sẵn lỗi dấu ("Ngưòi", "đoc"). Chọn chế độ sửa dấu **Sửa mạnh** sẽ thấy bước sửa đổi văn bản.
+
+**Sửa dấu cần dữ liệu:** cần `my-docs/data/data/` (`vi_syllables.txt`, `vi_corpus.txt`, `labels.txt`) cùng `splits/`. Lần chạy đầu sẽ dựng bộ đệm `work/correct_cache.pkl` (mất khoảng vài chục giây). Nếu máy không có dữ liệu, ứng dụng báo cảnh báo rồi hiện văn bản OCR thô.
+
+## Thay OCR giả bằng mô hình thật
+Mô hình thật chạy trong môi trường riêng `envs/<tên>` (xem README gốc). Cài streamlit vào đúng môi trường đó, rồi chạy app bằng streamlit của môi trường ấy:
+```bash
+# VietOCR fine-tune (CER tốt nhất): trọng số ở work/vietocr_ft/best.pth hoặc VIETOCR_FT_WEIGHTS=<đường dẫn>
+uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 10.2/numpy đã ghim của env
+envs/vietocr/bin/streamlit run web/app.py
+```
+Sau đó chọn **VietOCR fine-tune** ở thanh bên. Bạn cũng có thể chọn **VietOCR gốc**, hoặc **PaddleOCR gốc** (chạy trong `envs/paddle`). Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
+
+Muốn thêm một mô hình khác: viết `src/ocr/<tên>.py` có lớp `Model` với hàm `predict(paths) -> list[str]` (cùng hợp đồng với `benchmark/run.py`), rồi thêm một dòng vào `OCRS` trong `web/app.py`.
+
+**Chế độ sửa dấu:**
+- *Mặc định (T-18)*: cấu hình đã chốt cho VietOCR fine-tune. Gần như không đổi gì, vì trên mô hình này mọi cấu hình sửa đều làm CER val xấu đi.
+- *Sửa mạnh (T-10)*: dùng cho OCR yếu như PaddleOCR gốc.
+- *Tắt*: không sửa dấu.
+
+## Mẹo khi chụp để demo
+- Chụp thẳng, trang lấp gần kín khung hình, đủ sáng, không có bóng tay.
+- Cách tách dòng hiện tại xử lý được ảnh nghiêng tối đa ±5°, nhưng chỉ dùng cho trang **một cột**. Trang hai cột, hoặc có hình và chú thích đặt cạnh nhau, sẽ bị gộp nhầm dòng.
+- Trang sách cong mạnh ở gần gáy làm dòng bị uốn và có thể bị cắt sai. Nên ép phẳng trang khi chụp.
