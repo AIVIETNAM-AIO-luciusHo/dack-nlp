@@ -58,7 +58,7 @@ cd ../.. && PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietoc
 Kết quả val (3518 ảnh, chọn checkpoint theo val): `last.pth` CER **0,0030**, `best.pth` (theo acc val500) CER 0,0035, gốc 0,0365. sha256 trọng số dùng: `9098cf4b9f1f28dd3646686edc6614d5c1e9b5a3e64df7a2ecb3b096fa26dd42`. Test chỉ chạy một lần ở T-17.
 
 ## Cấu trúc
-`src/{data,eval,ocr,correct}` mã nguồn · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
+`src/{data,eval,ocr,correct}` mã nguồn · `src/page/` ảnh trang → ảnh dòng ([so sánh cách tách dòng](docs/research/page-lines.md)) · `web/` giao diện demo Streamlit ([cách chạy](web/README.md)) · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
 
 Dữ liệu (`my-docs/`) và trọng số không đưa vào git.
 

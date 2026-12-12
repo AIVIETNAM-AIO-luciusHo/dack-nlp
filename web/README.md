@@ -7,6 +7,8 @@ Tải ảnh hoặc chụp bằng camera một trang sách, bấm **Đọc**. Ứ
 
 Cách tách dòng và số liệu đo: [docs/research/page-lines.md](../docs/research/page-lines.md).
 
+**Tách dòng:** Mặc định là *Tự động*. Nếu môi trường có `paddleocr`, app dùng bộ phát hiện chữ PaddleOCR; đây là cách được chọn vì đúng cả trên trang có hình và chú thích. Nếu không có, app lùi về cách cổ điển, chỉ đúng với trang một cột. Dòng chú thích dưới kết quả ghi rõ cách đã dùng. Lần đầu dùng Paddle sẽ tải mô hình `PP-OCRv5_mobile_det` (khoảng 5 MB) về `~/.paddlex/`.
+
 ## Chạy với OCR giả (không cần mô hình, chạy trên CPU)
 Chạy từ thư mục gốc của repo:
 ```bash
@@ -25,7 +27,15 @@ Mô hình thật chạy trong môi trường riêng `envs/<tên>` (xem README g�
 uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 10.2/numpy đã ghim của env
 envs/vietocr/bin/streamlit run web/app.py
 ```
-Sau đó chọn **VietOCR fine-tune** ở thanh bên. Bạn cũng có thể chọn **VietOCR gốc**, hoặc **PaddleOCR gốc** (chạy trong `envs/paddle`). Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
+Sau đó chọn **VietOCR fine-tune** ở thanh bên. Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
+
+`envs/vietocr` không có `paddleocr`, nên ở đó app tách dòng bằng cách cổ điển. Muốn dùng Paddle để tách dòng *và* VietOCR để đọc thì phải cài cả hai vào một môi trường. Cách này **chưa thử**: hai môi trường đang ghim numpy khác nhau (2.3.5 và 2.5.5).
+
+Môi trường chỉ có Paddle (tách dòng bằng Paddle, đọc bằng **PaddleOCR gốc**) đã chạy thử đủ từ đầu đến cuối:
+```bash
+uv pip install --python envs/paddle/bin/python streamlit==1.68.0
+envs/paddle/bin/streamlit run web/app.py      # chọn "PaddleOCR gốc", sửa dấu "Sửa mạnh"
+```
 
 Muốn thêm một mô hình khác: viết `src/ocr/<tên>.py` có lớp `Model` với hàm `predict(paths) -> list[str]` (cùng hợp đồng với `benchmark/run.py`), rồi thêm một dòng vào `OCRS` trong `web/app.py`.
 
@@ -36,5 +46,7 @@ Muốn thêm một mô hình khác: viết `src/ocr/<tên>.py` có lớp `Model`
 
 ## Mẹo khi chụp để demo
 - Chụp thẳng, trang lấp gần kín khung hình, đủ sáng, không có bóng tay.
-- Cách tách dòng hiện tại xử lý được ảnh nghiêng tối đa ±5°, nhưng chỉ dùng cho trang **một cột**. Trang hai cột, hoặc có hình và chú thích đặt cạnh nhau, sẽ bị gộp nhầm dòng.
+- Chỉnh nghiêng được tối đa ±5°.
+- Trang **hai cột chữ** sẽ bị gộp dòng của hai cột, với cả hai cách tách dòng.
+- Trang có hình hoặc chú thích đặt cạnh nhau: chỉ cách Paddle xử lý đúng.
 - Trang sách cong mạnh ở gần gáy làm dòng bị uốn và có thể bị cắt sai. Nên ép phẳng trang khi chụp.

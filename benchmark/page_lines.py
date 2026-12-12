@@ -5,7 +5,7 @@ Dựng trang (chỉ lấy ảnh dòng của val, không đụng test):
 Đo (classic chạy ở .venv; paddle chạy trong envs/paddle):
     python -m benchmark.page_lines eval --pages work/pages --method classic
     PYTHONPATH=. envs/paddle/bin/python -m benchmark.page_lines eval --pages work/pages --method paddle
-    (PADDLE_DET=PP-OCRv5_mobile_det để đổi bộ phát hiện; mặc định PP-OCRv5_server_det)
+    (PADDLE_DET=PP-OCRv5_server_det để đổi bộ phát hiện; mặc định PP-OCRv5_mobile_det. Lần gọi đầu có nạp mô hình)
 Ảnh trang thật (không có đáp án): eval --pages <thư mục ảnh> --method ... --save <thư mục> để xem hộp dòng bằng mắt.
 
 Kiểu trang (mỗi trang 8-18 dòng lấy ngẫu nhiên từ val, đưa về cùng cỡ chữ 24/32/44 px và cùng màu giấy):
@@ -109,42 +109,12 @@ def make(args):
     print(f"{args.n} trang -> {out}")
 
 
-def classic(path):
+def detect(path, method):
+    """Hộp dòng của src.page.lines.find_lines; tâm hộp đưa từ khung đã chỉnh nghiêng về khung ảnh đầu vào để so đáp án."""
     from src.page.lines import find_lines
 
-    p = find_lines(path)
-    # hộp nằm trong khung đã chỉnh nghiêng; đưa tâm hộp về khung ảnh đầu vào để so với đáp án
+    p = find_lines(path, method)
     return [(*_rot(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), -p.angle, p.image.size), b) for b in p.boxes], p.image
-
-
-_DET = None
-
-
-def paddle(path, model=None):
-    """Bộ phát hiện chữ PaddleOCR -> đa giác từng cụm chữ -> gom theo hàng thành dòng."""
-    global _DET
-    import os
-
-    from paddleocr import TextDetection
-
-    model = model or os.environ.get("PADDLE_DET", "PP-OCRv5_server_det")
-    # enable_mkldnn=False: oneDNN của paddle 3.3 trên CPU Windows lỗi ConvertPirAttribute2RuntimeAttribute
-    _DET = _DET or TextDetection(model_name=model, enable_mkldnn=False)
-    polys = [np.asarray(p) for p in next(iter(_DET.predict(str(path))))["dt_polys"]]
-    boxes = sorted((p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()) for p in polys)
-    boxes.sort(key=lambda b: (b[1] + b[3]) / 2)
-    rows = []
-    for b in boxes:
-        for r in rows:
-            ov = min(r[3], b[3]) - max(r[1], b[1])
-            if ov > 0.5 * min(r[3] - r[1], b[3] - b[1]):
-                r[:] = [min(r[0], b[0]), min(r[1], b[1]), max(r[2], b[2]), max(r[3], b[3])]
-                break
-        else:
-            rows.append(list(b))
-    rows.sort(key=lambda r: r[1])
-    img = Image.open(path).convert("RGB")
-    return [((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, tuple(int(v) for v in r)) for r in rows], img
 
 
 def score(pred, gt):
@@ -160,14 +130,13 @@ def score(pred, gt):
 
 
 def evaluate(args):
-    fn = {"classic": classic, "paddle": paddle}[args.method]
     save = Path(args.save) if args.save else None
     if save:
         save.mkdir(parents=True, exist_ok=True)
     rows = []
     for img in sorted(p for p in Path(args.pages).iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png")):
         t = time.perf_counter()
-        pred, frame = fn(img)
+        pred, frame = detect(img, args.method)
         dt = time.perf_counter() - t
         g = img.with_suffix(".json")
         if g.exists():

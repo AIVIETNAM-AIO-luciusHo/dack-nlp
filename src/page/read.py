@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from src import pipeline
-from src.page.lines import find_lines
+from src.page.lines import find_lines, paddle_available
 
 
 class _Recorder:
@@ -36,13 +36,15 @@ class FakeOCR:
         return out
 
 
-def read_page(image, model, fix=True):
-    """Ảnh trang -> dict(page, lines=[{box, raw, text}], raw, text, split_s, ocr_s).
+def read_page(image, model, fix=True, method="auto"):
+    """Ảnh trang -> dict(page, method, lines=[{box, raw, text}], raw, text, split_s, ocr_s).
 
-    fix=False: bỏ bước sửa dấu (máy không có dữ liệu sửa lỗi), text = raw.
+    fix=False: bỏ bước sửa dấu (máy không có dữ liệu sửa lỗi), text = raw. method: cách tách dòng (xem find_lines).
     """
+    if method == "auto":
+        method = "paddle" if paddle_available() else "classic"
     t0 = time.perf_counter()
-    page = find_lines(image)
+    page = find_lines(image, method)
     t1 = time.perf_counter()
     lines = []
     with tempfile.TemporaryDirectory() as d:
@@ -59,6 +61,7 @@ def read_page(image, model, fix=True):
     t2 = time.perf_counter()
     return {
         "page": page,
+        "method": method,
         "lines": lines,
         "raw": "\n".join(x["raw"] for x in lines),
         "text": "\n".join(x["text"] for x in lines),

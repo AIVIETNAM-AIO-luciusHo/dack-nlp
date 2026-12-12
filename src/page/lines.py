@@ -1,6 +1,13 @@
-"""Tách ảnh trang thành ảnh dòng (cách cổ điển: nhị phân hóa + chiếu ngang). Chỉ cần numpy + Pillow.
+"""Tách ảnh trang thành ảnh dòng. So sánh và lý do chọn: docs/research/page-lines.md.
 
-Các bước (xem docs/research/page-lines.md):
+split_lines(image, method=...):
+  "paddle"  bộ phát hiện chữ PaddleOCR (PP-OCRv5_mobile_det, đổi bằng PADDLE_DET) trên ảnh đã chỉnh nghiêng,
+            gom các vùng chữ cùng hàng thành dòng. Cách tốt hơn (đúng cả trang có hình, chú thích, bố cục phức tạp),
+            cần paddleocr trong môi trường.
+  "classic" nhị phân hóa + chiếu ngang, chỉ numpy + Pillow. Đúng trên trang một cột, hỏng khi có hình/nhiều cột.
+  "auto"    (mặc định) paddle nếu import được paddleocr, không thì classic.
+
+Cách cổ điển, các bước:
 1. Thu nhỏ ảnh để phân tích (cạnh dài <= MAX_SIDE), nhị phân hóa ngưỡng cục bộ kiểu Bradley
    (điểm tối hơn trung bình cửa sổ quanh nó THRESH lần) -> chịu được ánh sáng không đều khi chụp điện thoại.
 2. Chỉnh nghiêng: thử góc trong [-MAX_SKEW, MAX_SKEW], chọn góc làm hồ sơ chiếu ngang "nhọn" nhất.
@@ -191,8 +198,72 @@ class Page(NamedTuple):
     angle: float  # góc đã xoay (độ, ngược chiều kim đồng hồ)
 
 
-def find_lines(image):
-    """Ảnh trang -> Page(ảnh đã chỉnh nghiêng, hộp từng dòng, góc xoay)."""
+def _deskew(img):
+    scale = min(1.0, MAX_SIDE / max(img.size))
+    small = img if scale == 1.0 else img.resize((round(img.width * scale), round(img.height * scale)), Image.BILINEAR)
+    angle = estimate_skew(binarize(np.asarray(small.convert("L"), dtype=np.float64)))
+    if angle:
+        bg = tuple(int(np.median(np.asarray(img)[..., c])) for c in range(3))
+        img = img.rotate(angle, resample=Image.BICUBIC, fillcolor=bg)
+    return img, angle
+
+
+def group_rows(polys):
+    """Đa giác vùng chữ (mảng Nx2) -> hộp dòng [(left, top, right, bottom)] từ trên xuống.
+
+    Vùng nào chồng dọc > 50% chiều cao (vùng thấp hơn) với một dòng đã có thì gộp vào dòng đó.
+    """
+    boxes = sorted(((p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()) for p in map(np.asarray, polys)),
+                   key=lambda b: (b[1] + b[3]) / 2)
+    rows = []
+    for b in boxes:
+        for r in rows:
+            if min(r[3], b[3]) - max(r[1], b[1]) > 0.5 * min(r[3] - r[1], b[3] - b[1]):
+                r[:] = [min(r[0], b[0]), min(r[1], b[1]), max(r[2], b[2]), max(r[3], b[3])]
+                break
+        else:
+            rows.append(list(b))
+    return [tuple(int(np.rint(v)) for v in r) for r in sorted(rows, key=lambda r: r[1])]
+
+
+_DET = {}
+
+
+def paddle_available():
+    try:
+        import paddleocr  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _paddle_lines(image):
+    import os
+    import tempfile
+
+    from paddleocr import TextDetection
+
+    name = os.environ.get("PADDLE_DET", "PP-OCRv5_mobile_det")
+    if name not in _DET:
+        # enable_mkldnn=False: oneDNN của paddle 3.3 trên CPU Windows lỗi ConvertPirAttribute2RuntimeAttribute
+        _DET[name] = TextDetection(model_name=name, enable_mkldnn=False)
+    img, angle = _deskew(_load(image))
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "page.png"
+        img.save(f)
+        polys = next(iter(_DET[name].predict(str(f))))["dt_polys"]
+    boxes = [(max(0, x0), max(0, y0), min(img.width, x1), min(img.height, y1)) for x0, y0, x1, y1 in group_rows(polys)]
+    return Page(img, boxes, angle)
+
+
+def find_lines(image, method="auto"):
+    """Ảnh trang -> Page(ảnh đã chỉnh nghiêng, hộp từng dòng, góc xoay). method: auto | paddle | classic."""
+    if method == "auto":
+        method = "paddle" if paddle_available() else "classic"
+    if method == "paddle":
+        return _paddle_lines(image)
+    if method != "classic":
+        raise ValueError(f"method không hợp lệ: {method}")
     img = _load(image)
     scale = min(1.0, MAX_SIDE / max(img.size))
     small = img if scale == 1.0 else img.resize((round(img.width * scale), round(img.height * scale)), Image.BILINEAR)
@@ -221,7 +292,7 @@ def find_lines(image):
     return Page(img, boxes, angle)
 
 
-def split_lines(image):
+def split_lines(image, method="auto"):
     """Ảnh trang (đường dẫn, PIL.Image hoặc mảng numpy) -> list[PIL.Image] ảnh dòng, từ trên xuống."""
-    page = find_lines(image)
+    page = find_lines(image, method)
     return [page.image.crop(b) for b in page.boxes]

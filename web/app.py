@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # streamlit chỉ thêm web/ vào sys.path
 
 from src.correct import rules
+from src.page.lines import paddle_available
 from src.page.read import FakeOCR, read_page
 
 OCRS = {
@@ -18,6 +19,12 @@ OCRS = {
     "VietOCR gốc (vietocr)": "vietocr",
     "PaddleOCR gốc (paddleocr_orig)": "paddleocr_orig",
 }
+SPLITS = {
+    "Tự động (PaddleOCR nếu có, không thì cổ điển)": "auto",
+    "PaddleOCR phát hiện chữ": "paddle",
+    "Cổ điển (chiếu ngang)": "classic",
+}
+SPLIT_NAMES = {"paddle": "PaddleOCR phát hiện chữ", "classic": "cổ điển (chiếu ngang)"}
 STRONG = {"min_count": 2, "lam": 1.5, "margin": 14.0}  # tham số T-10, cho OCR yếu (xem src/correct/rules.py)
 
 st.set_page_config(page_title="Đọc sách tiếng Việt", layout="wide")
@@ -41,6 +48,15 @@ def correct_ready():
 with st.sidebar:
     st.header("Cấu hình")
     choice = st.selectbox("Mô hình OCR", list(OCRS))
+    split = SPLITS[st.selectbox(
+        "Tách dòng",
+        list(SPLITS),
+        help="PaddleOCR đúng cả trang có hình/chú thích nhưng cần paddleocr trong môi trường; "
+        "cổ điển chỉ đúng với trang một cột. Xem docs/research/page-lines.md.",
+    )]
+    if split == "paddle" and not paddle_available():
+        st.warning("Môi trường này không có paddleocr: sẽ dùng cách cổ điển.")
+        split = "classic"
     mode = st.radio(
         "Sửa dấu",
         ["Mặc định (T-18)", "Sửa mạnh (T-10, cho OCR yếu)", "Tắt"],
@@ -75,7 +91,7 @@ if st.button("Đọc", type="primary"):
         fix = False
     t0 = time.perf_counter()
     with st.spinner("Đang tách dòng và đọc…"):
-        res = read_page(image, model, fix=fix)
+        res = read_page(image, model, fix=fix, method=split)
         if fix and mode.startswith("Sửa mạnh"):
             for ln in res["lines"]:
                 ln["text"] = rules.correct(ln["raw"], STRONG)
@@ -110,7 +126,7 @@ with right:
         a.text_area("Sau sửa dấu", res["text"], height=420, label_visibility="collapsed")
         b.text_area("Trước sửa dấu", res["raw"], height=420, label_visibility="collapsed")
         changed = sum(ln["raw"] != ln["text"] for ln in res["lines"])
-        st.caption(f"Sửa dấu đổi {changed}/{len(res['lines'])} dòng.")
+        st.caption(f"Tách dòng: {SPLIT_NAMES[res['method']]}. Sửa dấu đổi {changed}/{len(res['lines'])} dòng.")
         st.download_button("Tải văn bản (.txt)", res["text"].encode("utf-8"), "trang.txt", "text/plain")
 
 if res and show_lines:
