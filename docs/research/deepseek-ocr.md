@@ -26,7 +26,7 @@ CER có thể vượt 100% khi khoảng cách chỉnh sửa lớn hơn tổng s�
 
 ### Ví dụ lỗi trên test
 
-CSV trong bản nháp có hai cột `path,prediction`. Có thể ghép `path` với `labels.txt` của lớp để tái tính kết quả. Bản Kaggle riêng giữ đủ ba cột.
+`predictions.csv` có ba cột `path,label,prediction`, cùng định dạng với các run khác trong `results/`; có thể tái tính CER bằng `src.eval.metrics`.
 
 | Mã ảnh | Lỗi quan sát được |
 |---|---|
