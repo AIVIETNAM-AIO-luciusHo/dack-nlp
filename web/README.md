@@ -27,9 +27,14 @@ Mô hình thật chạy trong môi trường riêng `envs/<tên>` (xem README g�
 uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 10.2/numpy đã ghim của env
 envs/vietocr/bin/streamlit run web/app.py
 ```
-Sau đó chọn **VietOCR fine-tune** ở thanh bên. Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
+Trên Windows (PowerShell), đường dẫn là `Scripts\` thay cho `bin/`. Cách dựng `envs/vietocr` bản CPU xem README gốc, mục "Windows, không có GPU":
+```powershell
+uv pip install --python envs\vietocr\Scripts\python.exe streamlit==1.68.0
+envs\vietocr\Scripts\streamlit.exe run web/app.py
+```
+Sau đó chọn **VietOCR fine-tune** ở thanh bên. Chưa có `work/vietocr_ft/best.pth` (không nằm trong git, xin từ người đã train hoặc train lại theo README gốc) thì chọn **VietOCR gốc**. Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
 
-`envs/vietocr` không có `paddleocr`, nên ở đó app tách dòng bằng cách cổ điển. Muốn dùng Paddle để tách dòng *và* VietOCR để đọc thì phải cài cả hai vào một môi trường. Cách này **chưa thử**: hai môi trường đang ghim numpy khác nhau (2.3.5 và 2.5.5).
+`envs/vietocr` mặc định không có `paddleocr`, nên ở đó app tách dòng bằng cách cổ điển (hỏng với ảnh chụp nền rối: "Không tìm thấy dòng chữ nào"). Muốn tách dòng bằng Paddle *và* đọc bằng VietOCR thì cài thêm `paddlepaddle` (CPU), `paddleocr`, `paddlex` vào `envs/vietocr`, hạ numpy xuống 2.3.5 (paddlex đòi `<2.4`). Đã chạy thử trên Windows CPU (12/2026); lệnh từng bước: [docs/setup-demo-windows.md](../docs/setup-demo-windows.md).
 
 Môi trường chỉ có Paddle (tách dòng bằng Paddle, đọc bằng **PaddleOCR gốc**) đã chạy thử đủ từ đầu đến cuối:
 ```bash
