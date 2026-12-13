@@ -35,7 +35,19 @@ uv pip install --python envs/vietocr/bin/python -r envs/vietocr/requirements.txt
   --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match
 ```
 
-**VietOCR trên máy sạch:** config đã nằm trong repo (`src/ocr/vietocr_cfg/`), nhưng trọng số vẫn tải từ `vocr.vn` (chứng chỉ TLS hết hạn, không tắt kiểm tra). Hãy đặt sẵn file trọng số vgg_transformer tại `/tmp/vgg_transformer.pth` (sha256 `380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59`) để thư viện bỏ qua bước tải; copy từ máy đã có cache.
+**VietOCR trên máy sạch:** config đã nằm trong repo (`src/ocr/vietocr_cfg/`), nhưng trọng số vẫn tải từ `vocr.vn` (chứng chỉ TLS hết hạn, không tắt kiểm tra). Hãy đặt sẵn file trọng số vgg_transformer tại `/tmp/vgg_transformer.pth` (sha256 `380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59`) để thư viện bỏ qua bước tải; copy từ máy đã có cache. Thư viện coi file đã có là dùng luôn, kể cả file tải dở, nên luôn kiểm tra sha256 trước.
+
+**Windows, không có GPU (chạy CPU):** hướng dẫn đủ bước, kể cả thêm Paddle để tách dòng, ở [docs/setup-demo-windows.md](docs/setup-demo-windows.md). Tóm tắt phần VietOCR: dùng `envs\<tên>\Scripts\python.exe` thay cho `envs/<tên>/bin/python`, và wheel torch CPU. Thư mục `envs/vietocr/` đã có sẵn `requirements.txt` nên `uv venv` từ chối tạo; tạm dời file ra rồi đưa về (đừng dùng `--clear`, nó xoá luôn file này). Chạy trong Git Bash:
+```bash
+mv envs/vietocr/requirements.txt req.tmp && rmdir envs/vietocr && uv venv envs/vietocr --python 3.12 && mv req.tmp envs/vietocr/requirements.txt
+uv pip install --python envs/vietocr/Scripts/python.exe -r envs/vietocr/requirements.txt \
+  --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+# Trọng số: thư viện tự tải rất chậm (có thể treo hàng chục phút); tải trước bằng curl vào thư mục tạm của Windows
+curl -L -C - -o "$TEMP/vgg_transformer.pth.part" https://vocr.vn/data/vietocr/vgg_transformer.pth \
+  && sha256sum "$TEMP/vgg_transformer.pth.part"   # phải ra 380512…ea59, rồi mới đổi tên:
+mv "$TEMP/vgg_transformer.pth.part" "$TEMP/vgg_transformer.pth"
+```
+Đã thử (12/2026): một dòng ~0,6 s, một trang 16 dòng ~9 s trên CPU. `paddlepaddle-gpu` không chạy được trên máy không có GPU NVIDIA.
 
 ## Fine-tune VietOCR (T-16)
 VietOCR gốc cắt ảnh ở rộng 512 px (dòng của dữ liệu này rộng ~570 px ở cao 32) và thiếu `–“”—«»•ç`. Bản fine-tune dùng rộng tối đa 1024, vocab mở rộng, AMP, 32 000 bước, batch 16 (~2 giờ, RTX 3050 6 GB, ~71 ảnh/s). Trọng số **không nằm trong git**; tạo lại:
@@ -58,7 +70,7 @@ cd ../.. && PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietoc
 Kết quả val (3518 ảnh, chọn checkpoint theo val): `last.pth` CER **0,0030**, `best.pth` (theo acc val500) CER 0,0035, gốc 0,0365. sha256 trọng số dùng: `9098cf4b9f1f28dd3646686edc6614d5c1e9b5a3e64df7a2ecb3b096fa26dd42`. Test chỉ chạy một lần ở T-17.
 
 ## Cấu trúc
-`src/{data,eval,ocr,correct}` mã nguồn · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
+`src/{data,eval,ocr,correct}` mã nguồn · `src/page/` ảnh trang → ảnh dòng ([so sánh cách tách dòng](docs/research/page-lines.md)) · `web/` giao diện demo Streamlit ([cách chạy](web/README.md)) · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
 
 Dữ liệu (`my-docs/`) và trọng số không đưa vào git.
 

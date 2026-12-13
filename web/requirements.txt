@@ -1,0 +1,5 @@
+# Giao diện demo (web/app.py). Cài vào .venv (OCR giả) hoặc thêm vào envs/<mô-hình> để chạy với OCR thật.
+# streamlit 1.68 nhận pillow>=9.2,<14 và numpy<3: không đụng phiên bản đã ghim của envs/vietocr (pillow 10.2).
+streamlit==1.68.0
+numpy==2.5.5
+pillow==13.0.0
