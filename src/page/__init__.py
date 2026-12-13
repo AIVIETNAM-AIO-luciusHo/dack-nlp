@@ -1,0 +1,1 @@
+"""Ảnh trang -> ảnh dòng."""
