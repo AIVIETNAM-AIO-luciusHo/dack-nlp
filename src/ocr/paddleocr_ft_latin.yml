@@ -1,20 +1,17 @@
-# Biến thể khởi tạo từ latin_PP-OCRv5_mobile_rec (T-15 bước 1): backbone PPLCNetV3 0.95, neck svtr; còn lại như paddleocr_ft.yml.
-# Fine-tune PP-OCRv6 *small* rec cho vi_dict.txt (T-15), dẫn xuất từ configs/rec/PP-OCRv6/latin_PP-OCRv5_mobile_rec.yml (PaddleOCR v3.8.0).
-# Chọn small 48x1536 bs16 (đo trên RTX 3050 6GB: 49 ips, 3.6 GB; medium 48x1536 bs16 tràn 8 GB -> 2.4 ips; medium bs8 19.5 ips; small 32x1024 90 ips).
-# Khác bản gốc: từ điển 246 ký tự, max_text_length 100 (nhãn dài tới 80), ảnh 48x1536 (dòng rộng ~900 px, p99 ~1470), SimpleDataSet đơn thang.
+# Cấu hình T-15 đang dùng: latin_PP-OCRv5_mobile_rec (PPLCNetV3 0.95 + svtr), ảnh 48x1024, bs8 (RTX 3050 6 GB: ~12,6 ips, 4,8 GB). Các giai đoạn sau chỉ đổi qua `-o` (xem docs/research/paddleocr-finetune.md).
 # Chạy từ work/PaddleOCR (xem README).
 Global:
   model_name: latin_PP-OCRv5_mobile_rec
   debug: false
   use_gpu: true
-  epoch_num: 12
+  epoch_num: 2
   log_smooth_window: 20
   print_batch_step: 200
-  save_model_dir: ../ft/out
+  save_model_dir: ../ft/out_s1
   save_epoch_step: 1
-  eval_batch_step: [0, 3957]   # ~1 epoch (63319/16 iter), đánh giá trên val500
+  eval_batch_step: [0, 2000]   # đánh giá val500 mỗi 2000 bước (ghi latest + best_accuracy)
   cal_metric_during_train: false
-  pretrained_model: ../ft/latin_PP-OCRv5_mobile_rec_pretrained.pdparams
+  pretrained_model: ../ft/init_latin
   checkpoints:
   save_inference_dir:
   use_visualdl: false
@@ -25,7 +22,7 @@ Global:
   use_space_char: true
   distributed: false
   save_res_path: ../ft/predicts.txt
-  d2s_train_image_shape: [3, 48, 1536]
+  d2s_train_image_shape: [3, 48, 1024]
   use_amp: true
   amp_level: O1
   amp_dtype: float16
@@ -100,7 +97,7 @@ Train:
     - MultiLabelEncode:
         gtc_encode: NRTRLabelEncode
     - RecResizeImg:
-        image_shape: [3, 48, 1536]
+        image_shape: [3, 48, 1024]
     - KeepKeys:
         keep_keys:
         - image
@@ -110,7 +107,7 @@ Train:
         - valid_ratio
   loader:
     shuffle: true
-    batch_size_per_card: 16
+    batch_size_per_card: 8
     drop_last: true
     num_workers: 6
 
@@ -127,7 +124,7 @@ Eval:
     - MultiLabelEncode:
         gtc_encode: NRTRLabelEncode
     - RecResizeImg:
-        image_shape: [3, 48, 1536]
+        image_shape: [3, 48, 1024]
     - KeepKeys:
         keep_keys:
         - image

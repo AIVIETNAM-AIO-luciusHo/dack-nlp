@@ -9,7 +9,7 @@ from pathlib import Path
 
 from paddleocr import TextRecognition
 
-NAME = "PP-OCRv6_small_rec"
+NAME = os.environ.get("PADDLE_FT_NAME", "PP-OCRv6_small_rec")
 BATCH = 16
 
 

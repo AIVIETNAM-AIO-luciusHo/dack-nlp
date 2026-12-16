@@ -49,6 +49,9 @@ mv "$TEMP/vgg_transformer.pth.part" "$TEMP/vgg_transformer.pth"
 ```
 Đã thử (12/2026): một dòng ~0,6 s, một trang 16 dòng ~9 s trên CPU. `paddlepaddle-gpu` không chạy được trên máy không có GPU NVIDIA.
 
+## Fine-tune PaddleOCR (T-15, chưa đạt)
+Chưa đạt (CER val300 tốt nhất 0,1907 so với 0,1328 của bản gốc). Hướng dẫn tái tạo/tiếp tục huấn luyện (kể cả Kaggle): [docs/research/paddleocr-finetune.md](docs/research/paddleocr-finetune.md).
+
 ## Fine-tune VietOCR (T-16)
 VietOCR gốc cắt ảnh ở rộng 512 px (dòng của dữ liệu này rộng ~570 px ở cao 32) và thiếu `–“”—«»•ç`. Bản fine-tune dùng rộng tối đa 1024, vocab mở rộng, AMP, 32 000 bước, batch 16 (~2 giờ, RTX 3050 6 GB, ~71 ảnh/s). Trọng số **không nằm trong git**; tạo lại:
 ```bash
