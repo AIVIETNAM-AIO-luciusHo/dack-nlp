@@ -10,7 +10,7 @@ Gói dữ liệu đã dựng sẵn ở `D:\LUC\dack-nlp-colab\` (WSL: `/mnt/d/LU
 
 | Tệp | Nội dung |
 |---|---|
-| `colab_images.tar` (~2,8 GB) | ảnh `images/*.jpg` của `splits/train.txt` + 500 ảnh val đầu (để eval giữa chừng). **Không có ảnh test.** |
+| `colab_images.tar` (~1,4 GB) | ảnh `images/*.jpg` của `splits/train.txt` + 500 ảnh val đầu (để eval giữa chừng). **Không có ảnh test.** |
 | `colab_bundle_small.tar` | `train_list.txt`, `val500_list.txt`, `vi_dict.txt`, `ckpt_A_latest.pdparams` (69.394.833 B) |
 
 Tải cả hai lên Google Drive, thư mục `MyDrive/dack-nlp/`. Không đưa nhãn/ảnh test, API key hay token vào đó.
@@ -48,22 +48,23 @@ Nếu `paddlepaddle-gpu` cu126 không cài/không chạy với CUDA của image 
 
 Config dùng `src/ocr/paddleocr_ft_latin.yml` (ảnh 48×1024, từ điển `vi_dict.txt`). Nó trỏ `../ft/...` và `../../my-docs/data/data` tính từ `work/PaddleOCR` — đúng với cấu trúc ở bước 2. Danh sách train mặc định trong yml là `../ft/train_list.txt`, val là `../ft/val500_list.txt`: kiểm bằng `grep -n label_file -A1 src/ocr/paddleocr_ft_latin.yml` trước khi chạy.
 
-**Thí nghiệm 1 — cùng mô hình, batch lớn (rẻ nhất, chạy trước).** T4/L4 16–24 GB chạy được bs32 ở 48×1024; lr tăng theo bs.
+**Thí nghiệm 1 — cùng mô hình, batch lớn (rẻ nhất, chạy trước).** T4/L4 16–24 GB chạy được bs32 ở 48×1024. Checkpoint A đã hội tụ (các giai đoạn cuối dùng lr 8e-5–1e-4), nên lr giữ ở 1e-4–2e-4, không đặt cao hơn.
 
 ```bash
 %%bash
 cd /content/dack-nlp/work/PaddleOCR && export PYTHONPATH=.
 nohup python tools/train.py -c /content/dack-nlp/src/ocr/paddleocr_ft_latin.yml \
   -o Global.pretrained_model=../ft/ckpt_A_latest Global.save_model_dir=/content/out1 \
-     Global.epoch_num=3 Train.loader.batch_size_per_card=32 \
-     Optimizer.lr.learning_rate=0.0003 Optimizer.lr.warmup_epoch=0 \
+     Global.epoch_num=3 Train.loader.batch_size_per_card=32 Train.loader.num_workers=2 \
+     Optimizer.lr.learning_rate=0.00015 Optimizer.lr.warmup_epoch=0 \
      "Global.eval_batch_step=[0,500]" \
   > /content/train1.log 2>&1 &
 echo started
 ```
 
 - `ckpt_A_latest` là tên **không đuôi** (Paddle tự thêm `.pdparams`).
-- Nếu hết VRAM: giảm bs (24, 16) và lr theo tỉ lệ (`2e-4 × bs/8` là mốc trên, 3e-4 là mức an toàn hơn).
+- `num_workers=2` vì Colab chỉ có ~2 vCPU (yml mặc định 6). Nếu `ips` thấp mà GPU rảnh, nút cổ chai là đọc ảnh.
+- Nếu hết VRAM: giảm bs (24, 16), lr giữ hoặc giảm nhẹ.
 - Theo dõi: `!tail -n 3 /content/train1.log` (xem `norm_edit_dis`, `acc`; tốc độ `ips`).
 
 **Thí nghiệm 2 — tăng sức chứa mô hình (chỉ khi TN1 bão hòa ở ≈0,19).** Lịch sử: 3 giai đoạn liền ở mô hình mobile đều dừng ≈0,19, nên nghẽn có thể là dung lượng. Hai hướng *chưa kiểm chứng*:
