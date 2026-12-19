@@ -15,6 +15,7 @@ from src.page.read import FakeOCR, read_page
 
 OCRS = {
     "OCR giả (chưa cần mô hình)": None,
+    "PaddleOCR fine-tune (paddleocr_ft, tốt nhất)": "paddleocr_ft",
     "VietOCR fine-tune (vietocr_ft)": "vietocr_ft",
     "VietOCR gốc (vietocr)": "vietocr",
     "PaddleOCR gốc (paddleocr_orig)": "paddleocr_orig",
