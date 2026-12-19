@@ -1,0 +1,20 @@
+{
+  "run_id": "paddleocr_ft-val-20261219-145255",
+  "model": "paddleocr_ft",
+  "weights": "PP-OCRv6_small_rec-ft:bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f",
+  "command": "python -m benchmark.run --model paddleocr_ft --split val",
+  "commit": "6fd1da28759df4e08b72d3bb400df519dfe438bb",
+  "dirty": false,
+  "date": "2026-12-19T14:52:55",
+  "seed": 42,
+  "split": "val",
+  "limit": null,
+  "n": 3518,
+  "split_sha256": "67e0338f857a4a4d6e840e058d0a60de13349abeb499084e65162a3e6c2ebb3c",
+  "hardware": {
+    "cpu": "x86_64",
+    "python": "3.12.3",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "gpu": "Tesla T4, 15360 MiB"
+  }
+}
