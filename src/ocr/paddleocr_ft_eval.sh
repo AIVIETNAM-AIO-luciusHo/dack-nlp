@@ -10,6 +10,6 @@ PY=$ROOT/envs/paddle/bin/python
 (cd "${PADDLEOCR_DIR:-work/PaddleOCR}" && PYTHONPATH=. "$PY" tools/export_model.py -c "$CFG" \
   -o Global.pretrained_model="$CK" Global.save_inference_dir="$OUT" >/dev/null)
 LIMIT=(); [ "$N" != 0 ] && LIMIT=(--limit "$N")
-PADDLE_FT_NAME=latin_PP-OCRv5_mobile_rec PADDLE_FT_DIR=$OUT PYTHONPATH=. "$PY" -m benchmark.run \
+PADDLE_FT_NAME=${PADDLE_FT_NAME:-latin_PP-OCRv5_mobile_rec} PADDLE_FT_DIR=$OUT PYTHONPATH=. "$PY" -m benchmark.run \
   --model paddleocr_ft --split val "${LIMIT[@]}" 2>&1 | tail -1
 sha256sum "$CK.pdparams"
