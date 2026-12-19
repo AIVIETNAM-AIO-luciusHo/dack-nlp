@@ -1,9 +1,15 @@
 """Kiểm tra nạp trọng số + forward 1 batch (CPU) cho config PaddleOCR: python paddleocr_ft_forward_check.py <config.yml> <init.pdparams> (chạy từ work/PaddleOCR, PYTHONPATH=.)."""
-import sys, yaml, paddle
+import sys
+from pathlib import Path
+
+import paddle
+import yaml
+
 paddle.set_device("cpu")
 from ppocr.modeling.architectures import build_model
 from ppocr.postprocess import build_post_process
-cfg = yaml.safe_load(open(sys.argv[1]))
+
+cfg = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
 post = build_post_process(cfg["PostProcess"], cfg["Global"])
 cfg["Architecture"]["Head"]["out_channels_list"] = {"CTCLabelDecode": len(post.character), "NRTRLabelDecode": len(post.character) + 3}
 m = build_model(cfg["Architecture"]); m.eval()
