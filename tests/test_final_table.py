@@ -37,3 +37,17 @@ def test_rejects_val_run_and_stale_metrics(tmp_path):
     (tmp_path / "r" / "metrics.json").write_text(json.dumps({"cer": 0.9}), encoding="utf-8")
     with pytest.raises(AssertionError):
         make_row(f"x|{tmp_path / 'r'}")
+
+
+def test_missing_run_shows_chua_co(tmp_path):
+    row, meta = make_row(f"X|{tmp_path / 'khong-co'}")
+    assert "chưa có" in row and meta is None
+
+
+def test_explicit_params_and_val_split(tiny, tmp_path):
+    src = _run(tmp_path, split="val")
+    (tmp_path / "r" / "metrics.json").write_text(json.dumps({"cer": 2 / 7}), encoding="utf-8")
+    row, _ = make_row(f'X + luật|{src}|rules:{{"min_count": 2}}', split="val")
+    assert "0.0000" in row and '{"min_count": 2}' in row
+    with pytest.raises(AssertionError):
+        make_row(f"X|{src}|bogus", split="val")
