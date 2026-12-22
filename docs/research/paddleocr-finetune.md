@@ -1,7 +1,18 @@
 # Fine-tune PaddleOCR rec cho tiếng Việt (T-15, #47) — hướng dẫn train lại / tiếp tục
 
-**Trạng thái:** chưa đạt. Tốt nhất: **CER val 300 ảnh = 0,1907** (bản gốc `PP-OCRv6_medium_rec` = 0,1328 trên đủ val). Mục tiêu dừng: CER val300 < 0,13 qua benchmark, rồi đo đủ 3518 ảnh val. Không đụng test.
+**Trạng thái: ĐẠT** qua bản Colab (§0): test CER 0,00246, val CER 0,00214 (bản gốc 0,1345/0,1328). Các mục §1–§5 là lịch sử các hướng cục bộ **không đạt** (CER val300 tốt nhất 0,1907), giữ để tham khảo.
 Không commit trọng số/dữ liệu. Mọi lệnh chạy từ gốc repo (`ROOT=$PWD`), đường dẫn tương đối.
+
+## 0. Bản đạt (Colab T4, Kiên)
+
+Config `src/ocr/paddleocr_ft.yml` (PP-OCRv6 small rec, 48×1536, bs16, AMP O1, lr 2e-4, warmup 1 epoch, Cosine), `character_dict_path` = `vi_dict.txt`, `num_workers` 2, **12 epoch = 47.484 bước** (đối chiếu `train.log`: bước cuối 47.484; best_epoch 11, val500 acc 0,842, norm_edit_dis 0,989), eval mỗi 3957 bước trên val500. Khởi tạo: `paddleocr_ft_init.py` từ `PP-OCRv6_small_rec_pretrained.pdparams` → `init.pdparams`. Danh sách: `paddleocr_ft_lists.py`. Chọn `best_accuracy` theo val500, xuất bằng `tools/export_model.py`. Trọng số suy luận sha256 `bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f` (không commit). Lệnh đầy đủ: README mục "Fine-tune PaddleOCR".
+
+| | CER | WER | Exact |
+|---|---|---|---|
+| val (3518) | 0,00214 | 0,0103 | 0,9306 |
+| test (3518) | 0,00246 | 0,0120 | 0,9156 |
+
+**Giả thuyết (CHƯA KIỂM CHỨNG):** lần thất bại cục bộ dùng cùng họ config nhưng chỉ train 2 epoch (CER val300 0,66), còn bản Colab train 12 epoch — nguyên nhân có thể là số epoch chứ không phải config. Chưa chạy lại cục bộ 12 epoch để xác nhận; không khẳng định.
 
 ## 1. Dựng từ máy sạch
 
