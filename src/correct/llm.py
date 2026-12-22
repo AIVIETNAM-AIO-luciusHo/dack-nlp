@@ -2,8 +2,8 @@
 
 Đọc cấu hình từ biến môi trường (không ghi khóa vào mã nguồn):
 - DEEPSEEK_API_KEY  : khóa API (bắt buộc nếu gọi api.deepseek.com)
-- DEEPSEEK_BASE_URL : mặc định https://api.deepseek.com/v1
-- DEEPSEEK_MODEL    : mặc định deepseek-chat
+- DEEPSEEK_BASE_URL : mặc định https://api.deepseek.com
+- DEEPSEEK_MODEL    : mặc định deepseek-flash
 """
 import json
 import os
@@ -14,8 +14,8 @@ import urllib.request
 
 from src.eval.metrics import edit_distance, norm
 
-DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
-DEFAULT_MODEL = "deepseek-chat"
+DEFAULT_BASE_URL = "https://api.deepseek.com"
+DEFAULT_MODEL = "deepseek-flash"
 
 DEFAULT_PROMPT = (
     "Bạn là công cụ sửa lỗi dấu và chính tả tiếng Việt cho đầu ra OCR sách cổ/cận đại. "
@@ -104,6 +104,8 @@ def call_llm(
             {"role": "user", "content": text},
         ],
     }
+    if "api.deepseek.com" in url_base:
+        payload["thinking"] = {"type": "disabled"}
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"

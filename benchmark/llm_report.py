@@ -1,17 +1,17 @@
 """Đánh giá và chạy sửa lỗi bằng DeepSeek LLM trên kết quả OCR val/test (T-19).
 
 Ví dụ:
-  # 1. Xem trước số dòng nghi sai (không gọi API)
-  python -m benchmark.llm_report results/vietocr_ft-val-20261209-222750 --mode tune300 --dry-run
+  # 1. Xem trước số dòng nghi sai và token ước tính (không gọi API)
+  python -m benchmark.llm_report results/paddleocr_ft-val-20261219-145255 --mode tune300 --only-suspect --dry-run
 
   # 2. Chỉnh prompt / ngưỡng bảo vệ trên 300 dòng val cố định
-  python -m benchmark.llm_report results/vietocr_ft-val-20261209-222750 --mode tune300
+  python -m benchmark.llm_report results/paddleocr_ft-val-20261219-145255 --mode tune300 --only-suspect
 
   # 3. Chạy toàn bộ val và lưu Result Card
-  python -m benchmark.llm_report results/vietocr_ft-val-20261209-222750 --mode eval --save
+  python -m benchmark.llm_report results/paddleocr_ft-val-20261219-145255 --mode eval --only-suspect --save
 
   # 4. Chạy test ĐÚNG MỘT LẦN và lưu Result Card
-  python -m benchmark.llm_report results/vietocr_ft-test-20261209-225913 --mode eval --allow-test --save
+  python -m benchmark.llm_report results/paddleocr_ft-test-<ts> --mode eval --allow-test --only-suspect --save
 """
 import argparse
 import csv
@@ -30,6 +30,8 @@ from src.correct import llm, rules
 from src.eval.metrics import all_metrics, cer, norm
 
 DEFAULT_CACHE = Path("work/llm_cache.jsonl")
+DEFAULT_PRICE_IN = 0.15   # USD / 1M input tokens (deepseek-flash off-peak)
+DEFAULT_PRICE_OUT = 0.60  # USD / 1M output tokens (deepseek-flash off-peak)
 
 
 def load_run(run_dir: str | Path) -> tuple[dict, list[dict]]:
@@ -53,9 +55,58 @@ def is_suspect(text: str, uni: dict[str, int], min_count: int = 2) -> bool:
     return any(uni.get(w, 0) < min_count for w in toks)
 
 
+def _approx_tokens(text: str) -> int:
+    """Ước lượng thô số token (~3 byte UTF-8 / token cho tiếng Việt)."""
+    return max(1, len(text.encode()) // 3)
+
+
+def calc_cost_usd(
+    prompt_tokens: int,
+    completion_tokens: int,
+    price_in: float = DEFAULT_PRICE_IN,
+    price_out: float = DEFAULT_PRICE_OUT,
+) -> float:
+    return round((prompt_tokens * price_in + completion_tokens * price_out) / 1_000_000, 6)
+
+
+def estimate_usage(
+    rows: list[dict],
+    *,
+    prompt: str = llm.DEFAULT_PROMPT,
+    only_suspect: bool = False,
+    uni: dict[str, int] | None = None,
+    suspect_min_count: int = 2,
+    price_in: float = DEFAULT_PRICE_IN,
+    price_out: float = DEFAULT_PRICE_OUT,
+) -> dict:
+    """Ước tính số dòng gửi, số token và chi phí trước khi gọi API."""
+    prompt_tok = _approx_tokens(prompt)
+    n_send = 0
+    est_in = 0
+    est_out = 0
+    for row in rows:
+        hyp = norm(row["prediction"])
+        if not hyp.strip():
+            continue
+        if only_suspect:
+            if uni is None:
+                raise RuntimeError("Cần từ vựng uni khi bật --only-suspect.")
+            if not is_suspect(hyp, uni, min_count=suspect_min_count):
+                continue
+        n_send += 1
+        hyp_tok = _approx_tokens(hyp)
+        est_in += prompt_tok + hyp_tok
+        est_out += hyp_tok
+    return {
+        "n_would_send": n_send,
+        "est_prompt_tokens": est_in,
+        "est_completion_tokens": est_out,
+        "est_cost_usd": calc_cost_usd(est_in, est_out, price_in, price_out),
+    }
+
+
 def _cache_key(model: str, prompt: str, text: str) -> str:
-    h = hashlib.sha256(f"{model}\n{prompt}\n{text}".encode()).hexdigest()
-    return h
+    return hashlib.sha256(f"{model}\n{prompt}\n{text}".encode()).hexdigest()
 
 
 def load_cache(path: Path) -> dict[str, tuple[str, dict]]:
@@ -98,6 +149,8 @@ def evaluate_rows(
     caller=None,
     cache_path: Path | None = None,
     model_name: str = llm.DEFAULT_MODEL,
+    price_in: float = DEFAULT_PRICE_IN,
+    price_out: float = DEFAULT_PRICE_OUT,
 ) -> tuple[dict, list[dict]]:
     cache = load_cache(cache_path) if cache_path else {}
     blocked_reasons: Counter = Counter()
@@ -161,6 +214,7 @@ def evaluate_rows(
         for r, h, f in zip(refs, hyps, fixed_list)
     )
     blocked_total = sum(blocked_reasons.values())
+    cost_usd = calc_cost_usd(prompt_tokens, completion_tokens, price_in, price_out)
 
     metrics = {
         **after,
@@ -178,6 +232,7 @@ def evaluate_rows(
         "sec_per_line_sent": round(total_sec / max(n_sent, 1), 4),
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
+        "cost_usd": cost_usd,
     }
     return metrics, out_rows
 
@@ -205,6 +260,9 @@ def save_result_card(
     guard: dict,
     only_suspect: bool,
     suspect_min_count: int,
+    estimate: dict,
+    price_in: float,
+    price_out: float,
     metrics: dict,
     out_rows: list[dict],
 ) -> None:
@@ -230,6 +288,14 @@ def save_result_card(
         "only_suspect": only_suspect,
         "suspect_min_count": suspect_min_count if only_suspect else None,
         "selected_paths": selected_paths,
+        "estimated_usage": estimate,
+        "actual_usage": {
+            "prompt_tokens": metrics["prompt_tokens"],
+            "completion_tokens": metrics["completion_tokens"],
+            "cost_usd": metrics["cost_usd"],
+            "price_in_per_1m": price_in,
+            "price_out_per_1m": price_out,
+        },
         "hardware": {
             "cpu": platform.machine(),
             "python": platform.python_version(),
@@ -247,7 +313,7 @@ def save_result_card(
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("run", help="Thư mục run OCR đầu vào (vd: results/vietocr_ft-val-...)")
+    ap.add_argument("run", help="Thư mục run OCR đầu vào (vd: results/paddleocr_ft-val-...)")
     ap.add_argument("--mode", choices=["tune300", "eval"], default="tune300")
     ap.add_argument("--allow-test", action="store_true", help="Bắt buộc bật khi chạy split=test")
     ap.add_argument("--only-suspect", action="store_true", help="Chỉ gửi dòng có từ hiếm/ngoài từ điển")
@@ -257,11 +323,13 @@ def main() -> None:
     ap.add_argument("--max-len-ratio-diff", type=float, default=llm.DEFAULT_GUARD["max_len_ratio_diff"])
     ap.add_argument("--max-word-diff", type=int, default=llm.DEFAULT_GUARD["max_word_diff"])
     ap.add_argument("--max-cer-diff", type=float, default=llm.DEFAULT_GUARD["max_cer_diff"])
+    ap.add_argument("--price-in", type=float, default=DEFAULT_PRICE_IN, help="USD / 1M input tokens")
+    ap.add_argument("--price-out", type=float, default=DEFAULT_PRICE_OUT, help="USD / 1M output tokens")
     ap.add_argument("--examples", type=int, default=20)
     ap.add_argument("--cache", default=str(DEFAULT_CACHE))
     ap.add_argument("--save", action="store_true", help="Lưu Result Card vào results/")
     ap.add_argument("--prefix", help="Tên tiền tố thư mục kết quả (mặc định: <model>+llm)")
-    ap.add_argument("--dry-run", action="store_true", help="Chỉ thống kê số dòng sẽ gửi, không gọi LLM")
+    ap.add_argument("--dry-run", action="store_true", help="Chỉ thống kê số dòng và ước tính token/chi phí")
     a = ap.parse_args()
 
     src_meta, rows = load_run(a.run)
@@ -284,12 +352,21 @@ def main() -> None:
             rules.build(data=a.data)
         uni = rules._model()["uni"]
 
+    prompt = Path(a.prompt_file).read_text(encoding="utf-8").strip() if a.prompt_file else llm.DEFAULT_PROMPT
+    estimate = estimate_usage(
+        rows,
+        prompt=prompt,
+        only_suspect=a.only_suspect,
+        uni=uni,
+        suspect_min_count=a.suspect_min_count,
+        price_in=a.price_in,
+        price_out=a.price_out,
+    )
+
     if a.dry_run:
-        n_send = sum(is_suspect(r["prediction"], uni, a.suspect_min_count) for r in rows) if a.only_suspect else len(rows)
-        print(json.dumps({"split": split, "mode": a.mode, "total_rows": len(rows), "n_would_send": n_send}, ensure_ascii=False))
+        print(json.dumps({"split": split, "mode": a.mode, "total_rows": len(rows), **estimate}, ensure_ascii=False))
         return
 
-    prompt = Path(a.prompt_file).read_text(encoding="utf-8").strip() if a.prompt_file else llm.DEFAULT_PROMPT
     guard = {
         "max_len_ratio_diff": a.max_len_ratio_diff,
         "max_word_diff": a.max_word_diff,
@@ -305,6 +382,8 @@ def main() -> None:
         suspect_min_count=a.suspect_min_count,
         cache_path=Path(a.cache) if a.cache else None,
         model_name=model_name,
+        price_in=a.price_in,
+        price_out=a.price_out,
     )
 
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
@@ -334,6 +413,9 @@ def main() -> None:
             guard=guard,
             only_suspect=a.only_suspect,
             suspect_min_count=a.suspect_min_count,
+            estimate=estimate,
+            price_in=a.price_in,
+            price_out=a.price_out,
             metrics=metrics,
             out_rows=out_rows,
         )

@@ -66,3 +66,15 @@ def test_evaluate_rows_metrics_and_filter():
     assert out_rows[0]["prediction"] == "tôi đi học"
     assert out_rows[1]["prediction"] == "trời nâng"
     assert out_rows[2]["prediction"] == "nhà cửa"
+
+
+def test_estimate_usage_and_cost():
+    rows = [
+        {"path": "images/1.jpg", "label": "tôi đi học", "prediction": "toi di hoc"},
+        {"path": "images/2.jpg", "label": "trời nắng", "prediction": "trời nắng"},
+    ]
+    est = llm_report.estimate_usage(rows, only_suspect=False, price_in=0.15, price_out=0.60)
+    assert est["n_would_send"] == 2
+    assert est["est_prompt_tokens"] > 0
+    assert est["est_completion_tokens"] > 0
+    assert est["est_cost_usd"] >= 0
