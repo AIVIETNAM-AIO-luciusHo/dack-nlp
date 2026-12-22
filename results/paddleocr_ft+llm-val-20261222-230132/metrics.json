@@ -1,0 +1,35 @@
+{
+  "cer": 0.002980178810728644,
+  "wer": 0.012534941886126232,
+  "exact": 0.9161455372370665,
+  "n": 3518,
+  "before": {
+    "cer": 0.0021401284077044625,
+    "wer": 0.010298661174047374,
+    "exact": 0.9306424104604889,
+    "n": 3518
+  },
+  "after": {
+    "cer": 0.002980178810728644,
+    "wer": 0.012534941886126232,
+    "exact": 0.9161455372370665,
+    "n": 3518
+  },
+  "n_sent": 228,
+  "correct_before": 3274,
+  "correct_broken": 66,
+  "correct_broken_rate": 0.020158827122785584,
+  "blocked_count": 9,
+  "blocked_rate": 0.039473684210526314,
+  "blocked_by_reason": {
+    "word_count": 7,
+    "explanation": 1,
+    "too_different": 1
+  },
+  "total_sec": 118.3273,
+  "sec_per_line_all": 0.0336,
+  "sec_per_line_sent": 0.519,
+  "prompt_tokens": 43698,
+  "completion_tokens": 4502,
+  "cost_usd": 0.009256
+}

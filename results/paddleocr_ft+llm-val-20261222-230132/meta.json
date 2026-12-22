@@ -1,0 +1,44 @@
+{
+  "run_id": "paddleocr_ft+llm-val-20261222-230132",
+  "model": "paddleocr_ft+llm",
+  "weights": "PP-OCRv6_small_rec-ft:bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f+llm:deepseek-flash",
+  "source_run": "paddleocr_ft-val-20261219-145255",
+  "command": "python -m benchmark.llm_report results/paddleocr_ft-val-20261219-145255 --mode eval --only-suspect --save",
+  "commit": "97adeb74c02db8e812a809a2c2184f706e19a5c9",
+  "dirty": false,
+  "date": "2026-12-22T23:01:32",
+  "seed": 42,
+  "split": "val",
+  "limit": null,
+  "n": 3518,
+  "n_sent": 228,
+  "split_sha256": "67e0338f857a4a4d6e840e058d0a60de13349abeb499084e65162a3e6c2ebb3c",
+  "prompt": "Bạn là công cụ sửa lỗi dấu và chính tả tiếng Việt cho đầu ra OCR sách cổ/cận đại. Chỉ sửa lỗi dấu và lỗi nhận dạng ký tự hiển nhiên; giữ nguyên từ cổ, tên riêng, chữ số, dấu câu, hoa/thường và đúng số từ của câu gốc. Nếu câu đã đúng hoặc không chắc chắn, giữ nguyên nguyên văn. CHỈ trả về đúng một dòng văn bản kết quả, KHÔNG giải thích, KHÔNG thêm bớt từ.",
+  "guard": {
+    "max_len_ratio_diff": 0.15,
+    "max_word_diff": 0,
+    "max_cer_diff": 0.35
+  },
+  "only_suspect": true,
+  "suspect_min_count": 2,
+  "selected_paths": null,
+  "estimated_usage": {
+    "n_would_send": 228,
+    "est_prompt_tokens": 40772,
+    "est_completion_tokens": 3836,
+    "est_cost_usd": 0.008417
+  },
+  "actual_usage": {
+    "prompt_tokens": 43698,
+    "completion_tokens": 4502,
+    "cost_usd": 0.009256,
+    "price_in_per_1m": 0.15,
+    "price_out_per_1m": 0.6
+  },
+  "hardware": {
+    "cpu": "AMD64",
+    "python": "3.14.3",
+    "os": "Windows-11-10.0.26300-SP0",
+    "gpu": "API / CPU"
+  }
+}
