@@ -1,0 +1,20 @@
+{
+  "run_id": "paddleocr_ft-test-20261219-234630",
+  "model": "paddleocr_ft",
+  "weights": "PP-OCRv6_small_rec-ft:bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f",
+  "command": "python -m benchmark.run --model paddleocr_ft --split test",
+  "commit": "6fd1da28759df4e08b72d3bb400df519dfe438bb",
+  "dirty": true,
+  "date": "2026-12-19T23:46:30",
+  "seed": 42,
+  "split": "test",
+  "limit": null,
+  "n": 3518,
+  "split_sha256": "5fb895bf799f29982d2494e8ea4e043afdfcb855a7fb4a2ec300e3742a9da505",
+  "hardware": {
+    "cpu": "x86_64",
+    "python": "3.12.14",
+    "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 6144 MiB"
+  }
+}

@@ -42,6 +42,14 @@ uv pip install --python envs/paddle/bin/python streamlit==1.68.0
 envs/paddle/bin/streamlit run web/app.py      # chọn "PaddleOCR gốc", sửa dấu "Sửa mạnh"
 ```
 
+## Dùng PaddleOCR fine-tune (OCR tốt nhất, T-15)
+Mô hình `paddleocr_ft` (PP-OCRv6 small rec, test CER 0,00246) cần ba tệp suy luận `inference.json`, `inference.pdiparams`, `inference.yml` (không nằm trong git; xin từ người train). Đặt cả ba vào **một thư mục** `work/ft/infer/` (hoặc đặt `PADDLE_FT_DIR=<thư mục>`), kiểm `sha256sum inference.pdiparams` phải bắt đầu `bdfa4430`.
+Cần môi trường có `paddleocr` (đủ với `envs/paddle` hoặc `envs/vietocr` đã cài Paddle theo [docs/setup-demo-windows.md](../docs/setup-demo-windows.md) bước 3; bản CPU chạy được, đã thử một mô hình trên CPU):
+```bash
+PADDLE_FT_DIR=work/ft/infer envs/paddle/bin/streamlit run web/app.py   # Windows: envs\paddle\Scripts\streamlit.exe, đặt biến bằng $env:PADDLE_FT_DIR="work\ft\infer"
+```
+Chọn **PaddleOCR fine-tune** ở thanh bên. Chế độ sửa dấu nên để *Mặc định* hoặc *Tắt* (mọi cấu hình sửa đều làm CER val của mô hình này xấu hơn, T-18b). Thiếu tệp thì app báo lỗi rõ và dùng OCR giả.
+
 Muốn thêm một mô hình khác: viết `src/ocr/<tên>.py` có lớp `Model` với hàm `predict(paths) -> list[str]` (cùng hợp đồng với `benchmark/run.py`), rồi thêm một dòng vào `OCRS` trong `web/app.py`.
 
 **Chế độ sửa dấu:**
