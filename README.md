@@ -98,16 +98,47 @@ python -m src.pipeline <ảnh dòng> --ocr vietocr     # OCR + sửa dấu (ch�
 ```
 Mỗi lần chạy ghi `results/<run-id>/{meta,metrics,predictions}`. Tham số chọn trên **val**, số báo cáo trên **test**. Chỉ một job GPU tại một thời điểm (RTX 3050 6 GB).
 
-Kết quả trên **test** (3518 dòng; tham số chọn trên val, test chạy một lần; chi tiết và kiểm tra rò rỉ: [results/MVP_TABLE.md](results/MVP_TABLE.md)):
+Kết quả trên **test** (3518 dòng; tham số chọn trên val, mỗi dòng đúng một run test; nguồn và kiểm tra rò rỉ/tái chạy: [results/TABLE_FINAL.md](results/TABLE_FINAL.md)):
 
-| Hệ thống | CER | WER | Exact |
-|---|---|---|---|
-| PaddleOCR gốc (PP-OCRv6) | 0,1345 | 0,5335 | 0,0338 |
-| VietOCR (vgg_transformer) | 0,0376 | 0,1247 | 0,3877 |
-| VietOCR + sửa dấu bằng luật | 0,0376 | 0,1234 | 0,3943 |
-| VietOCR fine-tune (rộng 1024, vocab mở rộng; phương án dự phòng) | 0,0033 | 0,0156 | 0,8971 |
-| **PaddleOCR fine-tune** (PP-OCRv6 small, val CER 0,00214) | **0,00246** | 0,0120 | 0,9156 |
+| Hệ thống | CER | WER | Exact | Nguồn |
+|---|---|---|---|---|
+| PaddleOCR gốc | 0,13454 | 0,5335 | 0,0338 | `results/paddleocr_orig-test-20261206-215646` |
+| PaddleOCR gốc + luật (đối chứng) | 0,12413 | 0,4792 | 0,0441 | cùng run + `correct({"min_count":2,"lam":1.5,"margin":14.0})` |
+| VietOCR gốc | 0,03763 | 0,1247 | 0,3877 | `results/vietocr-test-20261207-221055` |
+| VietOCR fine-tune (dự phòng) | 0,00327 | 0,0156 | 0,8971 | `results/vietocr_ft-test-20261209-225913` |
+| DeepSeek-OCR | 0,06775 | 0,1318 | 0,3584 | `results/deepseek-ocr-test-20261210-233902` |
+| **PaddleOCR fine-tune (OCR tốt nhất)** | **0,00246** | 0,0120 | 0,9156 | `results/paddleocr_ft-test-20261219-234630` |
+| PaddleOCR fine-tune + luật (`PARAMS` no-op) | 0,00246 | 0,0120 | 0,9156 | cùng run + `correct(PARAMS)` |
+| PaddleOCR fine-tune + LLM (DeepSeek, chỉ câu nghi ngờ) | 0,00298 | 0,0133 | 0,9042 | `results/paddleocr_ft+llm-test-20261222-230747` |
 
-Lệnh từng dòng (chạy từ gốc repo; `--split test`): PaddleOCR gốc và VietOCR như trên; sửa dấu = `correct()` áp lên dự đoán VietOCR (`python -m benchmark.mvp_table`; dòng này dùng tham số T-10 `{"min_count": 2, "lam": 1.5, "margin": 14.0}`, sau T-18 phải truyền tường minh vì `PARAMS` mặc định đã no-op); PaddleOCR fine-tune cần trọng số theo mục "Fine-tune PaddleOCR": `PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft --split test`; VietOCR fine-tune cần trọng số tạo lại theo mục "Fine-tune VietOCR": `VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test`.
+**Luật và LLM không giúp OCR đã fine-tune.** Luật chỉ giúp PaddleOCR gốc (CER 13,45% → 12,41%); trên OCR fine-tune mọi tham số đều làm xấu đi nên `PARAMS` là no-op. LLM làm CER tăng 0,00246 → 0,00298 (51/3221 câu đúng bị sửa sai). Phân tích lỗi: [docs/report/error-analysis.md](docs/report/error-analysis.md).
+
+### Tái lập từng dòng (từ gốc repo; `--split test`, mỗi lệnh ghi một thư mục `results/<run-id>`)
+```bash
+# 1. PaddleOCR gốc / 2. PaddleOCR fine-tune (trọng số theo mục "Fine-tune PaddleOCR", sha256 ở đó)
+PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_orig --split test
+PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft   --split test
+# 3. VietOCR gốc / 4. VietOCR fine-tune (trọng số theo mục "Fine-tune VietOCR")
+PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr --split test
+VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test
+```
+- **DeepSeek-OCR:** không chạy cục bộ (FP16 cần > 6 GB VRAM); chạy trên Kaggle T4 bằng notebook `docs/research/deepseek-full.ipynb`, xem [docs/research/deepseek-ocr.md](docs/research/deepseek-ocr.md). Bảng chỉ kiểm lại số từ `predictions.csv`.
+- **Luật:** hàm thuần trên `predictions.csv` của run OCR; ghép bảng bằng `benchmark.final_table` (dòng `|rules` dùng `PARAMS`, `|rules:{...}` đặt tham số tường minh):
+  ```bash
+  python -m benchmark.final_table \
+    --row "PaddleOCR gốc|results/paddleocr_orig-test-20261206-215646" \
+    --row 'PaddleOCR gốc + luật|results/paddleocr_orig-test-20261206-215646|rules:{"min_count":2,"lam":1.5,"margin":14.0}' \
+    --row "PaddleOCR fine-tune|results/paddleocr_ft-test-20261219-234630" \
+    --row "PaddleOCR fine-tune + luật|results/paddleocr_ft-test-20261219-234630|rules"
+  ```
+  (đủ 8 dòng: thêm các `--row` còn lại; kết quả mặc định ghi `results/TABLE_FINAL.md`.)
+- **LLM (DeepSeek, chỉ câu nghi ngờ):** cần khóa API, nhập bằng `read -s`, không ghi vào file; chi phí ~0,01 USD mỗi lần chạy. Chạy trên **val** trước:
+  ```bash
+  read -s DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY
+  PYTHONPATH=. .venv/bin/python -m benchmark.llm_report results/<run paddleocr_ft val> --mode eval --only-suspect --save
+  ```
+  Dòng test của bảng là đúng một lần chạy cố ý (thêm `--allow-test` chỉ khi chạy lại test có chủ đích; kết quả đã lưu ở `results/paddleocr_ft+llm-test-...`).
+
+Demo và tài liệu: [web/README.md](web/README.md) (demo web), [docs/setup-demo-windows.md](docs/setup-demo-windows.md) (cài demo trên Windows), [docs/report/error-analysis.md](docs/report/error-analysis.md).
 
 **Về sửa dấu:** chỉ khoảng 17–23% lỗi ký tự của VietOCR gốc là thuần dấu (1262/5472 trên val, tính cả đ↔d và dấu mũ/râu), nên bộ sửa có trần cải thiện thấp: trên test chỉ giảm WER 0,1247 → 0,1234, CER không đổi. Trên VietOCR fine-tune (CER val 0,0030) mọi tham số đều làm xấu đi (nhãn có chính tả cổ như "nghiã"), nên `PARAMS` được chốt no-op (T-18).

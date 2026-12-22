@@ -77,7 +77,7 @@
 
 Thử nghiệm được chạy trên Kaggle Notebook (GPU Tesla T4 x2, chỉ dùng `cuda:0`, Internet bật, cài thêm `bitsandbytes`). Để tái lập:
 
-1. Trích 10 câu thử nghiệm từ bộ dữ liệu lớp (`archive/data/data/labels.txt`) theo các đường dẫn trong bảng mục 2 (tất cả đều nằm trong `splits/val.txt`) và tạo chuỗi sai dấu tương ứng.
+1. Trích 10 câu thử nghiệm từ bộ dữ liệu lớp (`my-docs/data/data/labels.txt`) theo các đường dẫn trong bảng mục 2 (tất cả đều nằm trong `splits/val.txt`) và tạo chuỗi sai dấu tương ứng.
 2. Nạp lần lượt `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` (`torch.float16`) và `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B` (`BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True)`).
 3. Chạy sinh tuần tự từng câu với `max_new_tokens=512`, `do_sample=False`, đo thời gian có `torch.cuda.synchronize(0)`, đo bộ nhớ đỉnh bằng `torch.cuda.max_memory_allocated(0)` / `max_memory_reserved(0)`, và tính CER bằng khoảng cách Levenshtein sau chuẩn hóa Unicode NFC (khớp `src.eval.metrics.cer`).
 
