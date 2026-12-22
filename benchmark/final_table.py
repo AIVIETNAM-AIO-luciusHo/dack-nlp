@@ -22,7 +22,9 @@ def make_row(spec, split="test"):
         return f"| {name} | — | — | — | — | — | không có số: {src[3:]} |", None
     if not Path(src).is_dir():
         return f"| {name} | chưa có | — | — | — | — | `{src}` chưa tồn tại |", None
-    meta, _, refs, hyps = load(src, split)
+    meta, paths, refs, hyps = load(src, split)
+    order = Path(f"splits/{split}.txt").read_text(encoding="utf-8").split()
+    assert paths == order, f"{src}: thứ tự path khác splits/{split}.txt"
     saved = json.loads((Path(src) / "metrics.json").read_text(encoding="utf-8"))
     if opt:
         assert opt[0] == "rules" or opt[0].startswith("rules:"), f"tùy chọn lạ: {opt[0]}"
@@ -31,7 +33,7 @@ def make_row(spec, split="test"):
     else:  # run gốc: số lưu trong metrics.json phải khớp số tính lại
         assert abs(saved["cer"] - cer(refs, hyps)) < 1e-9, f"{src}: metrics.json lệch predictions.csv"
     t = f"{saved['sec_per_image']:.3f}" if "sec_per_image" in saved and not opt else "—"
-    return (f"| {name} | {cer(refs, hyps):.4f} | {wer(refs, hyps):.4f} | {exact_match(refs, hyps):.4f} "
+    return (f"| {name} | {cer(refs, hyps):.5f} | {wer(refs, hyps):.4f} | {exact_match(refs, hyps):.4f} "
             f"| {len(refs)} | {t} | `{src}`{' + correct(' + (opt[0][6:] or 'PARAMS') + ')' if opt else ''} |"), meta
 
 
