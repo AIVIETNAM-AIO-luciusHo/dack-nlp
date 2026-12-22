@@ -49,8 +49,20 @@ mv "$TEMP/vgg_transformer.pth.part" "$TEMP/vgg_transformer.pth"
 ```
 Đã thử (12/2026): một dòng ~0,6 s, một trang 16 dòng ~9 s trên CPU. `paddlepaddle-gpu` không chạy được trên máy không có GPU NVIDIA.
 
-## Fine-tune PaddleOCR (T-15, chưa đạt)
-Chưa đạt (CER val300 tốt nhất 0,1907 so với 0,1328 của bản gốc). Hướng dẫn tái tạo/tiếp tục huấn luyện (kể cả Kaggle): [docs/research/paddleocr-finetune.md](docs/research/paddleocr-finetune.md).
+## Fine-tune PaddleOCR (T-15, đạt)
+Bản đạt do Kiên huấn luyện trên Colab T4: `src/ocr/paddleocr_ft.yml` (PP-OCRv6 small rec, 48×1536, batch 16, AMP O1, lr 2e-4, warmup 1 epoch, **12 epoch = 47.484 bước**, `num_workers` 2 qua `-o Train.loader.num_workers=2`). CER test 0,00246 (val 0,00214).
+Tạo lại (từ gốc repo, môi trường `envs/paddle` và PaddleOCR v3.8.0 như `docs/research/paddleocr-finetune.md` §1; `ROOT=$PWD`):
+```bash
+python -m src.ocr.paddleocr_ft_lists --data my-docs/data/data --splits splits --out work/ft   # train_list/val500_list/vi_dict
+# pretrained PP-OCRv6_small_rec (work/ft/PP-OCRv6_small_rec_pretrained.pdparams) -> init.pdparams (đầu CTC theo vi_dict)
+cd work/PaddleOCR && export PYTHONPATH=.
+python $ROOT/src/ocr/paddleocr_ft_init.py ../ft/PP-OCRv6_small_rec_pretrained.pdparams ../ft/vi_dict.txt ../ft/init.pdparams
+python tools/train.py -c $ROOT/src/ocr/paddleocr_ft.yml -o Global.pretrained_model=../ft/init Train.loader.num_workers=2
+```
+`eval_batch_step` 3957 (≈1 epoch) đánh giá trên val500; chọn `best_accuracy` theo val500 (không dùng test), rồi xuất suy luận:
+`python tools/export_model.py -c $ROOT/src/ocr/paddleocr_ft.yml -o Global.pretrained_model=../ft/out/best_accuracy Global.save_inference_dir=../ft/infer`.
+Trọng số suy luận (`inference.pdiparams`) sha256 `bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f`, **không nằm trong git**; đặt ở `work/ft/infer` (hoặc `PADDLE_FT_DIR`). Đo: `PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft --split test`.
+Các hướng thất bại cục bộ (latin v5 mobile, đoạn ngắn…) và runbook: [docs/research/paddleocr-finetune.md](docs/research/paddleocr-finetune.md).
 
 ## Fine-tune VietOCR (T-16)
 VietOCR gốc cắt ảnh ở rộng 512 px (dòng của dữ liệu này rộng ~570 px ở cao 32) và thiếu `–“”—«»•ç`. Bản fine-tune dùng rộng tối đa 1024, vocab mở rộng, AMP, 32 000 bước, batch 16 (~2 giờ, RTX 3050 6 GB, ~71 ảnh/s). Trọng số **không nằm trong git**; tạo lại:
@@ -93,9 +105,9 @@ Kết quả trên **test** (3518 dòng; tham số chọn trên val, test chạy 
 | PaddleOCR gốc (PP-OCRv6) | 0,1345 | 0,5335 | 0,0338 |
 | VietOCR (vgg_transformer) | 0,0376 | 0,1247 | 0,3877 |
 | VietOCR + sửa dấu bằng luật | 0,0376 | 0,1234 | 0,3943 |
-| **VietOCR fine-tune** (rộng 1024, vocab mở rộng) | **0,0033** | 0,0156 | 0,8971 |
-| PaddleOCR fine-tune | chưa đạt (CER val 300 ảnh 0,66; xem `handoff/coder/QUESTIONS.md`) | | |
+| VietOCR fine-tune (rộng 1024, vocab mở rộng; phương án dự phòng) | 0,0033 | 0,0156 | 0,8971 |
+| **PaddleOCR fine-tune** (PP-OCRv6 small, val CER 0,00214) | **0,00246** | 0,0120 | 0,9156 |
 
-Lệnh từng dòng (chạy từ gốc repo; `--split test`): PaddleOCR gốc và VietOCR như trên; sửa dấu = `correct()` áp lên dự đoán VietOCR (`python -m benchmark.mvp_table`; dòng này dùng tham số T-10 `{"min_count": 2, "lam": 1.5, "margin": 14.0}`, sau T-18 phải truyền tường minh vì `PARAMS` mặc định đã no-op); VietOCR fine-tune cần trọng số tạo lại theo mục "Fine-tune VietOCR": `VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test`.
+Lệnh từng dòng (chạy từ gốc repo; `--split test`): PaddleOCR gốc và VietOCR như trên; sửa dấu = `correct()` áp lên dự đoán VietOCR (`python -m benchmark.mvp_table`; dòng này dùng tham số T-10 `{"min_count": 2, "lam": 1.5, "margin": 14.0}`, sau T-18 phải truyền tường minh vì `PARAMS` mặc định đã no-op); PaddleOCR fine-tune cần trọng số theo mục "Fine-tune PaddleOCR": `PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft --split test`; VietOCR fine-tune cần trọng số tạo lại theo mục "Fine-tune VietOCR": `VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test`.
 
 **Về sửa dấu:** chỉ khoảng 17–23% lỗi ký tự của VietOCR gốc là thuần dấu (1262/5472 trên val, tính cả đ↔d và dấu mũ/râu), nên bộ sửa có trần cải thiện thấp: trên test chỉ giảm WER 0,1247 → 0,1234, CER không đổi. Trên VietOCR fine-tune (CER val 0,0030) mọi tham số đều làm xấu đi (nhãn có chính tả cổ như "nghiã"), nên `PARAMS` được chốt no-op (T-18).
