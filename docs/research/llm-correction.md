@@ -80,3 +80,44 @@ Thử nghiệm được chạy trên Kaggle Notebook (GPU Tesla T4 x2, chỉ dù
 1. Trích 10 câu thử nghiệm từ bộ dữ liệu lớp (`archive/data/data/labels.txt`) theo các đường dẫn trong bảng mục 2 (tất cả đều nằm trong `splits/val.txt`) và tạo chuỗi sai dấu tương ứng.
 2. Nạp lần lượt `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` (`torch.float16`) và `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B` (`BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True)`).
 3. Chạy sinh tuần tự từng câu với `max_new_tokens=512`, `do_sample=False`, đo thời gian có `torch.cuda.synchronize(0)`, đo bộ nhớ đỉnh bằng `torch.cuda.max_memory_allocated(0)` / `max_memory_reserved(0)`, và tính CER bằng khoảng cách Levenshtein sau chuẩn hóa Unicode NFC (khớp `src.eval.metrics.cer`).
+
+## 5. Kết quả thực nghiệm DeepSeek API trên `paddleocr_ft` (T-19)
+
+### 1. Thiết lập khóa API và cấu hình chạy
+
+Khóa API được nạp qua biến môi trường ngay trong phiên terminal chạy lệnh (không lưu vào mã nguồn, file cấu hình hay commit):
+
+```bash
+read -s DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY
+
+```
+
+* **Đầu vào OCR tốt nhất:** `paddleocr_ft` (`results/paddleocr_ft-val-20261219-145255` và `results/paddleocr_ft-test-20261219-234630`).
+* **Mô hình API:** `deepseek-flash` (endpoint `https://api.deepseek.com/chat/completions`, tắt chế độ suy luận bằng `"thinking": {"type": "disabled"}`, `temperature=0.0`).
+* **Bộ lọc gửi API:** `--only-suspect` (chỉ gửi các dòng chứa ít nhất 1 âm tiết có tần suất `< 2` trong `vi_syllables.txt`; các dòng còn lại giữ nguyên đầu ra OCR; CER/WER/Exact vẫn tính trên đủ 3.518 dòng).
+* **Ngưỡng lớp bảo vệ (`DEFAULT_GUARD`):** `max_word_diff=0`, `max_len_ratio_diff=0.15`, `max_cer_diff=0.35`, chặn thẻ `<think>`, đầu ra nhiều dòng hoặc chứa câu giải thích.
+* **Prompt nguyên văn (chốt sau `tune300` trên 300 dòng `val` cố định, `seed=42`):**
+> Bạn là công cụ sửa lỗi dấu và chính tả tiếng Việt cho đầu ra OCR sách cổ/cận đại. Chỉ sửa lỗi dấu và lỗi nhận dạng ký tự hiển nhiên; giữ nguyên từ cổ, tên riêng, chữ số, dấu câu, hoa/thường và đúng số từ của câu gốc. Nếu câu đã đúng hoặc không chắc chắn, giữ nguyên nguyên văn. CHỈ trả về đúng một dòng văn bản kết quả, KHÔNG giải thích, KHÔNG thêm bớt từ.
+
+
+
+### 2. Kết quả định lượng (`tune300`, `val` và `test`)
+
+Đơn giá tham chiếu `deepseek-flash` giờ thấp điểm: `$0,15 / 1M` input token, `$0,60 / 1M` output token.
+
+| Lượt chạy | Result Card | `n_sent` / `n` | CER trước → sau | WER trước → sau | Exact trước → sau | Câu đúng bị sửa sai | Bị chặn | Thời gian | Token (in / out) | Chi phí (USD) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `tune300` (`val`) | *(không lưu)* | 16 / 300 (5,33%) | `0,00216` → `0,00231` | `0,01035` → `0,01104` | `93,00%` → `92,67%` | 2 / 279 (0,72%) | 0 (0,00%) | 6,98s (0,44s/dòng gửi) | 3.055 / 304 | `$0,000641` |
+| `val` đầy đủ | `paddleocr_ft+llm-val-20261222-230132` | 228 / 3.518 (6,48%) | `0,00214` → `0,00298` | `0,01030` → `0,01253` | `93,06%` → `91,61%` | 66 / 3.274 (2,02%) | 9 (3,95%) | 118,33s (0,52s/dòng gửi) | 43.698 / 4.502 | `$0,009256` |
+| `test` (chạy 1 lần) | `paddleocr_ft+llm-test-20261222-230747` | 232 / 3.518 (6,59%) | `0,00246` → `0,00298` | `0,01201` → `0,01328` | `91,56%` → `90,42%` | 51 / 3.221 (1,58%) | 13 (5,60%) | 100,44s (0,43s/dòng gửi) | 44.700 / 4.792 | `$0,009580` |
+
+### 3. Phân tích lỗi (từ Top 20 ví dụ tệ nhất trên `val` và `test`)
+
+Trên đầu ra `paddleocr_ft` đã rất sạch (`val` CER `0,214%`, `test` CER `0,246%`), hậu xử lý bằng `deepseek-flash` làm CER tăng nhẹ (`+0,084%` trên `val`, `+0,052%` trên `test`). Quan sát các ví dụ tệ nhất cho thấy 3 nhóm nguyên nhân chính:
+
+1. **Chuẩn hóa chính tả cổ / quy tắc đặt dấu cũ (phổ biến nhất):** Tập dữ liệu sách cũ giữ nguyên cách bỏ dấu và từ ngữ cổ (`nghiã`, `miả`, `qùy`, `phiá`, `Chuá`, `bưà`, `chẩy`, `Tu-đà-huờn`, `coọng nước`), trong khi LLM tự đưa về chính tả hiện đại (`nghĩa`, `mỉa`, `quỳ`, `phía`, `Chúa`, `bừa`, `chảy`, `Tu-đà-hoàn`, `cọng nước`).
+2. **Nhãn gốc chứa lỗi in / lỗi ký tự hoặc ngoặc kép CSV:** Nhiều dòng tăng CER cao nhất có nhãn gốc bị sai chính tả hoặc dính `""` (`NGUYÈN STR PHIEN`, `NGURÒI BÈ TỘI PHAI LÀM HÉT CHÚC TRÁCH`, `GIURA CHG...`, `"chuộc nhân loại"", v.v..."`). `paddleocr_ft` đọc sát chữ trên ảnh/nhãn, còn LLM sửa lại thành tiếng Việt đúng nên bị tính phạt CER.
+3. **Sửa lố trên tên riêng, từ phiên âm và từ ngắn:** Một số ca LLM sửa sai ngữ nghĩa thật như `Chu Tzu` → `Chu Tử`, `Kí Sơn` → `Kì Sơn`, `Thị Phân` → `Thị Phần`, `Ban đêm` → `Bạn đêm`, `Nhớ nnh` (nhãn `Nhớ anh`) → `Nhớ nhỉ`. Lớp bảo vệ đã chặn thành công `9` ca trên `val` và `13` ca trên `test` (chủ yếu do lệch số từ `word_count`).
+
+**Kết luận cho hệ thống:** Tương tự bộ sửa bằng luật (T-18), khi OCR fine-tune đã đạt CER quanh `0,2%–0,25%` trên sách cổ/cận đại, việc bật hậu xử lý LLM đại trà không giảm thêm CER do xung đột giữa chính tả hiện đại của LLM với chính tả cổ và lỗi in trong nhãn gốc.
+
