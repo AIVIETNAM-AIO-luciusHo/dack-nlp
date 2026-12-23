@@ -1,6 +1,6 @@
 # Phân tích lỗi OCR tiếng Việt trên ảnh dòng
 
-Năm run OCR trên cùng **3.518 dòng test, 153.117 ký tự nhãn**. Hai dòng hậu xử lý dùng lại dự đoán đã lưu. Chọn PaddleOCR FT theo val (CER 0,214%). FT là fine-tune. Tổng số phép sửa chia cho số ký tự nhãn cho CER mức corpus.
+[Bảng kết quả cuối](../../results/TABLE_FINAL.md) gồm năm hệ thống OCR và ba cấu hình hậu xử lý trên cùng **3.518 dòng test, 153.117 ký tự nhãn**. Chọn PaddleOCR FT theo val (CER 0,214%). FT là fine-tune. Tổng số phép sửa chia cho số ký tự nhãn cho CER mức corpus.
 
 | Hệ thống / nguồn | Thanh | Mũ/râu/đ | Hoa | Thiếu | Thừa | Ký hiệu | Khác | Tổng | CER |
 |---|---|---|---|---|---|---|---|---|---|
@@ -10,6 +10,7 @@ Năm run OCR trên cùng **3.518 dòng test, 153.117 ký tự nhãn**. Hai dòng
 | [VietOCR FT](../../results/vietocr_ft-test-20261209-225913/predictions.csv) | 161 | 50 | 4 | 37 | 89 | 93 | 67 | 501 | 0.33% |
 | [DeepSeek-OCR](../../results/deepseek-ocr-test-20261210-233902/predictions.csv) | 2124 | 857 | 73 | 286 | 5655 | 337 | 1041 | 10373 | 6.77% |
 | [PaddleOCR FT + luật T-18](../../results/paddleocr_ft-test-20261219-234630/predictions.csv) | 138 | 45 | 3 | 41 | 44 | 53 | 53 | 377 | 0.25% |
+| [PaddleOCR FT + LLM](../../results/paddleocr_ft+llm-test-20261222-230747/predictions.csv) | 200 | 52 | 4 | 40 | 46 | 55 | 60 | 457 | 0.30% |
 | [PaddleOCR gốc + luật T-10](../../results/paddleocr_orig-test-20261206-215646/predictions.csv) | 3100 | 3380 | 33 | 9261 | 248 | 374 | 2610 | 19006 | 12.41% |
 
 1. **PaddleOCR.** Sau fine-tune, số ký tự thiếu giảm từ 9.261 xuống 41, lỗi mũ/râu/đ từ 4.096 xuống 45. So cùng mã ảnh, 3.385 dòng giảm và 2 dòng tăng khoảng cách chỉnh sửa.
@@ -20,15 +21,44 @@ Năm run OCR trên cùng **3.518 dòng test, 153.117 ký tự nhãn**. Hai dòng
 
 4. **Sửa bằng luật.** Trên PaddleOCR FT, T-18 giữ nguyên toàn bộ 3.518 dòng sau NFC. Đối chứng T-10 trên PaddleOCR gốc cải thiện 1.178 dòng và làm xấu 364 dòng. Lỗi mũ/râu/đ giảm ròng 716, nhưng lỗi thanh tăng 18 và hoa/thường tăng 12. Số lỗi ròng có thể che mất các thay đổi ngược chiều trên từng dòng.
 
-5. **Sửa bằng LLM.** Chưa có cặp dự đoán trước/sau trên test của #57 trong main tại `27ac45349`. Thử nghiệm riêng trên **10 câu val gây lỗi thủ công** có CER đầu vào 15,51%, sau sửa vượt 1.300% khi mô hình sinh thêm lời giải thích. Chưa thể định lượng số dòng test được sửa hoặc bị làm sai bằng cấu hình LLM cuối. [Thử nghiệm val](../research/llm-correction.md) · [Run đang chờ ở #57](https://github.com/AIVIETNAM-AIO-luciusHo/dack-nlp/issues/57)
+5. **Sửa bằng LLM.** Trên test, `deepseek-flash` giúp 11 dòng sai khớp hoàn toàn với nhãn nhưng làm sai **51/3.221 dòng vốn đúng** (1,58%). Số lỗi ký tự tăng từ 377 lên 457, tương ứng CER **0,246% → 0,298%**. Riêng lỗi thanh tăng từ 138 lên 200. Trong 51 dòng bị sửa sai, 23 dòng có thay đổi “nghiã” → “nghĩa” (kể cả dạng viết hoa đầu từ). Chuyển dấu ngã từ “a” sang “i” tạo hai phép thay ký tự khi chấm theo nguyên văn. Trên val, CER cũng tăng từ 0,214% lên 0,298%. [Kết quả val](../../results/paddleocr_ft+llm-val-20261222-230132/metrics.json) · [Kết quả test](../../results/paddleocr_ft+llm-test-20261222-230747/metrics.json)
 
 **Cách đếm.** Chuẩn hóa NFC, căn chỉnh Levenshtein theo ký tự. Khi hòa chi phí, truy vết ưu tiên đường chéo, rồi thiếu, rồi thừa. Hai cột thiếu/thừa bao gồm cả dấu câu; cột ký hiệu chỉ tính phép thay có ít nhất một ký tự ngoài chữ/số (gồm khoảng trắng). Thay đổi chỉ về thanh, hình dạng hoặc hoa/thường được đếm riêng; đổi chữ gốc, số hoặc nhiều đặc điểm cùng lúc vào nhóm khác. Một ảnh có thể có nhiều loại lỗi. Cách phá hòa có thể đổi phân bố giữa các cột nhưng vẫn cho cùng tổng CER.
 
-**Tái lập.** Chạy từ gốc repo, đổi đường dẫn thành nguồn tương ứng trong bảng. Với hai dòng luật, thêm `--rules T10` hoặc `--rules T18` cùng `--data my-docs/data/data`. T-10 dùng min_count=2, lam=1.5, margin=14; T-18 dùng PARAMS ở commit trên. Các tham số và nhóm lỗi được giữ cố định từ val.
+**Tái lập.** Chạy từ gốc repo, đổi đường dẫn thành nguồn tương ứng trong bảng. Với hai dòng luật, thêm `--rules T10` hoặc `--rules T18` cùng `--data my-docs/data/data`. T-10 dùng min_count=2, lam=1.5, margin=14; T-18 dùng `PARAMS` trong [rules.py](../../src/correct/rules.py). Các tham số và nhóm lỗi được giữ cố định từ val.
 
 ```bash
 python -m benchmark.error_analysis results/paddleocr_ft-test-20261219-234630/predictions.csv
+python -m benchmark.error_analysis results/paddleocr_ft+llm-test-20261222-230747/predictions.csv
 ```
+
+<details><summary>PaddleOCR FT + LLM · số lỗi theo độ dài nhãn và 10 ví dụ test</summary>
+
+Hệ thống gửi 232/3.518 dòng nghi ngờ tới API với chi phí 0,00958 USD. Bộ lọc chặn 13 phản hồi. Sau chuẩn hóa NFC, 86 dòng có đầu ra thay đổi. Trong đó, 20 dòng giảm tổng cộng 24 lỗi, 59 dòng tăng tổng cộng 104 lỗi và 7 dòng giữ nguyên số lỗi. Đối chiếu theo `path` giữa [OCR ban đầu](../../results/paddleocr_ft-test-20261219-234630/predictions.csv) và [kết quả sau lọc](../../results/paddleocr_ft+llm-test-20261222-230747/predictions.csv). [Cấu hình và chi phí](../../results/paddleocr_ft+llm-test-20261222-230747/meta.json)
+
+| Ký tự nhãn | Số dòng | Thanh | Mũ/râu/đ | Hoa | Thiếu | Thừa | Ký hiệu | Khác |
+|---|---|---|---|---|---|---|---|---|
+| ≤20 | 551 | 9 | 3 | 1 | 11 | 9 | 15 | 2 |
+| 21–40 | 659 | 31 | 9 | 2 | 6 | 12 | 13 | 20 |
+| 41–60 | 1686 | 104 | 20 | 1 | 17 | 18 | 26 | 34 |
+| >60 | 622 | 56 | 20 | 0 | 6 | 7 | 1 | 4 |
+
+Bảng trích đoạn thay đổi của tám dòng từ đúng thành sai và hai dòng được sửa đúng. “Đúng” ở đây nghĩa là khớp nhãn của sách sau chuẩn hóa NFC. Một cách viết thông dụng hiện nay vẫn có thể khác bản in.
+
+| Ảnh | Nhãn | PaddleOCR FT | Sau LLM | Hiện tượng |
+|---|---|---|---|---|
+| 026246.jpg | nghiã | nghiã | nghĩa | Hiện đại hóa vị trí dấu ngã |
+| 023500.jpg | phiá | phiá | phía | Chuyển dấu sắc sang nguyên âm khác |
+| 002292.jpg | bỡi vậy | bỡi vậy | bởi vậy | Chuẩn hóa cách viết cũ, đổi dấu ngã thành hỏi |
+| 003517.jpg | MẶU-CÔNG | MẶU-CÔNG | MẬU-CÔNG | Đổi nguyên âm trong tên riêng |
+| 004682.jpg | annam | annam | Annam | Tự viết hoa tên riêng |
+| 033938.jpg | Măngdana | Măngdana | Măngđana | Đổi d thành đ trong tên phiên âm |
+| 004574.jpg | Tu-đà-huờn | Tu-đà-huờn | Tu-đà-hoàn | Chuẩn hóa thuật ngữ phiên âm |
+| 044906.jpg | fấn khởi | fấn khởi | phấn khởi | Thay cách ghi âm f bằng ph |
+| 000460.jpg | đủ làm | đũ làm | đủ làm | Sửa đúng dấu thanh |
+| 060570.jpg | trích lên | trch lên | trích lên | Khôi phục ký tự bị thiếu |
+
+</details>
 
 <details><summary>PaddleOCR gốc · số lỗi theo độ dài nhãn và 10 ví dụ test</summary>
 
