@@ -24,7 +24,7 @@ streamlit run web/app.py             # mở http://localhost:8501
 Mô hình thật chạy trong môi trường riêng `envs/<tên>` (xem README gốc). Cài streamlit vào đúng môi trường đó, rồi chạy app bằng streamlit của môi trường ấy:
 ```bash
 # VietOCR fine-tune (CER tốt nhất): trọng số ở work/vietocr_ft/best.pth hoặc VIETOCR_FT_WEIGHTS=<đường dẫn>
-uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 10.2/numpy đã ghim của env
+uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 13.0.0/numpy đã ghim của env
 envs/vietocr/bin/streamlit run web/app.py
 ```
 Trên Windows (PowerShell), đường dẫn là `Scripts\` thay cho `bin/`. Cách dựng `envs/vietocr` bản CPU xem README gốc, mục "Windows, không có GPU":
