@@ -37,6 +37,8 @@ SPLIT_NAMES = {"paddle": "PaddleOCR phát hiện chữ", "classic": "cổ điể
 MODES = ["Mặc định", "Sửa mạnh (cho OCR yếu)", "Tắt"]
 STRONG = {"min_count": 2, "lam": 1.5, "margin": 14.0}  # tham số T-10, cho OCR yếu (xem src/correct/rules.py)
 NO_COMPARE = "Không so sánh"
+ROTATIONS = {"Tự động": "auto", "Không xoay": 0, "Xoay 90° (ngược chiều kim đồng hồ)": 90,
+             "Xoay 180°": 180, "Xoay 270° (= 90° thuận chiều)": 270}
 
 st.set_page_config(page_title="Đọc sách tiếng Việt", page_icon="📖", layout="wide")
 st.markdown(
@@ -87,7 +89,7 @@ def get_model(label):
         return FakeOCR(), f"Không nạp được {label}: {e}. Xem web/README.md; tạm dùng OCR giả."
 
 
-def run_one(image, label, split, mode):
+def run_one(image, label, split, mode, rotate):
     model, err = get_model(label)
     fix = mode != "Tắt"
     warn = None
@@ -95,7 +97,13 @@ def run_one(image, label, split, mode):
         warn = f"Chưa có dữ liệu sửa dấu ({e}); hiện văn bản OCR thô."
         fix = False
     t0 = time.perf_counter()
-    res = read_page(image, model, fix=fix, method=split)
+    try:
+        res = read_page(image, model, fix=fix, method=split, rotate=rotate)
+    except (OSError, KeyError, ValueError) as e:  # chưa có dữ liệu từ điển cho xoay tự động
+        if rotate != "auto":
+            raise
+        warn = (warn + " " if warn else "") + f"Không xoay tự động được ({e}); dùng ảnh gốc, hãy chọn góc xoay tay."
+        res = read_page(image, model, fix=fix, method=split, rotate=0)
     if fix and mode.startswith("Sửa mạnh"):
         for ln in res["lines"]:
             ln["text"] = rules.correct(ln["raw"], STRONG)
@@ -128,10 +136,11 @@ def show_result(res, key):
     c4.metric("Mỗi dòng", f"{1000 * res['ocr_s'] / n:.0f} ms" if n else "—")
     c5.metric("Tổng", f"{res['total_s']:.2f} s")
     if not n:
-        st.warning("Không tìm thấy dòng chữ nào. Thử chụp gần hơn, đủ sáng, trang nằm thẳng.")
+        st.warning("Không tìm thấy dòng chữ nào. Thử chọn góc xoay ở thanh bên (chữ phải nằm ngang), chụp gần hơn, đủ sáng.")
         return
     changed = sum(ln["raw"] != ln["text"] for ln in res["lines"])
-    st.caption(f"Tách dòng: {SPLIT_NAMES[res['method']]} · sửa dấu đổi {changed}/{n} dòng.")
+    rot = f" · đã xoay ảnh {res['rotation']}°" if res["rotation"] else ""
+    st.caption(f"Tách dòng: {SPLIT_NAMES[res['method']]}{rot} · sửa dấu đổi {changed}/{n} dòng.")
     t_text, t_img, t_lines = st.tabs(["Văn bản", "Ảnh có khung dòng", "Từng dòng"])
     with t_text:
         after, before = st.tabs(["Sau sửa dấu", "OCR thô (trước sửa)"])
@@ -187,6 +196,11 @@ with st.sidebar:
     if split == "paddle" and not paddle_available():
         st.warning("Môi trường này không có paddleocr: dùng cách cổ điển.")
         split = "classic"
+    rotate = ROTATIONS[st.selectbox(
+        "Xoay ảnh",
+        list(ROTATIONS),
+        help="Ảnh chụp ngang/ngược (chữ dọc) cần xoay để chữ nằm ngang. Tự động thử 4 hướng, chậm hơn vài giây.",
+    )]
     mode = st.radio(
         "Sửa dấu",
         MODES,
@@ -230,8 +244,8 @@ with ctl:
     go = st.button("▶ Đọc", type="primary", width="stretch")
 if go:
     with st.spinner("Đang tách dòng và đọc…"):
-        main = run_one(image, choice, split, mode)
-        cmp = None if other == NO_COMPARE else run_one(image, other, split, mode)
+        main = run_one(image, choice, split, mode, rotate)
+        cmp = None if other == NO_COMPARE else run_one(image, other, split, mode, rotate)
     st.session_state["results"] = (main, cmp)
 
 results = st.session_state.get("results")
