@@ -24,7 +24,7 @@ Năm run OCR trên cùng **3.518 dòng test, 153.117 ký tự nhãn**. Hai dòng
 
 **Cách đếm.** Chuẩn hóa NFC, căn chỉnh Levenshtein theo ký tự. Khi hòa chi phí, truy vết ưu tiên đường chéo, rồi thiếu, rồi thừa. Hai cột thiếu/thừa bao gồm cả dấu câu; cột ký hiệu chỉ tính phép thay có ít nhất một ký tự ngoài chữ/số (gồm khoảng trắng). Thay đổi chỉ về thanh, hình dạng hoặc hoa/thường được đếm riêng; đổi chữ gốc, số hoặc nhiều đặc điểm cùng lúc vào nhóm khác. Một ảnh có thể có nhiều loại lỗi. Cách phá hòa có thể đổi phân bố giữa các cột nhưng vẫn cho cùng tổng CER.
 
-**Tái lập.** Chạy từ gốc repo, đổi đường dẫn thành nguồn tương ứng trong bảng. Với hai dòng luật, thêm `--rules T10` hoặc `--rules T18` cùng `--data archive/data/data`. T-10 dùng min_count=2, lam=1.5, margin=14; T-18 dùng PARAMS ở commit trên. Các tham số và nhóm lỗi được giữ cố định từ val.
+**Tái lập.** Chạy từ gốc repo, đổi đường dẫn thành nguồn tương ứng trong bảng. Với hai dòng luật, thêm `--rules T10` hoặc `--rules T18` cùng `--data my-docs/data/data`. T-10 dùng min_count=2, lam=1.5, margin=14; T-18 dùng PARAMS ở commit trên. Các tham số và nhóm lỗi được giữ cố định từ val.
 
 ```bash
 python -m benchmark.error_analysis results/paddleocr_ft-test-20261219-234630/predictions.csv

@@ -75,7 +75,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from benchmark.run import load_split
 
-data = Path("archive/data/data")
+data = Path("my-docs/data/data")
 paths, labels = load_split(data, "splits", "val", 20)
 with ZipFile("deepseek-val20.zip", "w", ZIP_DEFLATED) as bundle:
     for name in ("benchmark/__init__.py", "benchmark/run.py", "benchmark/deepseek_probe.py",
