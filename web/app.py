@@ -1,8 +1,10 @@
 """Demo: chụp/tải ảnh trang sách -> tách dòng -> OCR -> sửa dấu. Chạy từ gốc repo: streamlit run web/app.py"""
 import hashlib
 import importlib
+import io
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import streamlit as st
@@ -44,7 +46,13 @@ st.set_page_config(page_title="Đọc sách tiếng Việt", page_icon="📖", l
 st.markdown(
     """
 <style>
-.block-container {padding-top: 2rem; max-width: 1400px;}
+#MainMenu, footer {visibility: hidden;}
+html, body, [class*="css"] {font-family: "Inter", "Segoe UI", system-ui, sans-serif;}
+.block-container {padding-top: 1.6rem; max-width: 1400px;}
+.stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600;}
+[data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.2);}
+.thumb-cap {font-size: .78rem; opacity: .75; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.ok {color: #1ea078; font-weight: 600;} .todo {opacity: .6;}
 .hero {padding: 1.2rem 1.5rem; border-radius: 14px; margin-bottom: 1rem;
        background: linear-gradient(135deg, rgba(30,100,200,.18), rgba(30,160,120,.14));
        border: 1px solid rgba(128,128,128,.25);}
@@ -113,6 +121,41 @@ def run_one(image, label, split, mode, rotate):
     return res
 
 
+def open_image(data):
+    return ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+
+
+def result_for(item, cfg):
+    """Kết quả đã lưu của (ảnh, cấu hình), hoặc None."""
+    return st.session_state.get("cache", {}).get((item["id"], cfg))
+
+
+def process(item, cfg):
+    """Đọc một ảnh theo cấu hình; lỗi của một ảnh không làm hỏng cả lô."""
+    choice, other, split, mode, rotate = cfg
+    try:
+        image = open_image(item["data"])
+        main = run_one(image, choice, split, mode, rotate)
+        cmp = None if other == NO_COMPARE else run_one(image, other, split, mode, rotate)
+        out = {"main": main, "cmp": cmp, "error": None}
+    except Exception as e:  # noqa: BLE001 — ảnh hỏng/OCR lỗi: ghi lại, tiếp tục ảnh khác
+        out = {"main": None, "cmp": None, "error": f"{type(e).__name__}: {e}"}
+    st.session_state.setdefault("cache", {})[(item["id"], cfg)] = out
+    return out
+
+
+def batch_files(items, cfg):
+    """File tổng hợp: một .txt gộp và một .zip mỗi ảnh một .txt (chỉ ảnh đã đọc)."""
+    parts, buf = [], io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for it in items:
+            r = result_for(it, cfg)
+            if r and r["main"]:
+                parts.append(f"=== {it['name']} ===\n{r['main']['text']}\n")
+                z.writestr(f"{Path(it['name']).stem}.txt", r["main"]["text"])
+    return "\n".join(parts).encode("utf-8"), buf.getvalue()
+
+
 def draw_boxes(res):
     img = res["page"].image.copy()
     d = ImageDraw.Draw(img)
@@ -169,7 +212,7 @@ def show_compare(a, b):
     c1.metric("Số dòng", len(rows))
     c2.metric("Dòng hai mô hình đọc khác nhau", diff)
     c3.metric("Thời gian OCR", f"{a['ocr_s']:.1f} s / {b['ocr_s']:.1f} s")
-    only = st.toggle("Chỉ hiện dòng khác nhau", value=True, key="only_diff")
+    only = st.toggle("Chỉ hiện dòng khác nhau", value=True)
     shown = [r for r in rows if r["Khác"]] if only else rows
     if not shown:
         st.success("Hai mô hình đọc giống nhau ở mọi dòng.")
@@ -212,57 +255,99 @@ with st.sidebar:
     st.divider()
     st.caption("Mọi số CER là trên tập test 3.518 dòng, nguồn `results/TABLE_FINAL.md`.")
 
-src_tab, cam_tab = st.tabs(["📁 Tải ảnh lên", "📷 Chụp bằng camera"])
+src_tab, cam_tab = st.tabs(["📁 Tải ảnh lên (nhiều ảnh)", "📷 Chụp bằng camera"])
 with src_tab:
-    up = st.file_uploader("Ảnh trang sách", type=["jpg", "jpeg", "png", "webp", "bmp"])
+    ups = st.file_uploader(
+        "Ảnh trang sách: chọn hoặc kéo thả nhiều ảnh cùng lúc",
+        type=["jpg", "jpeg", "png", "webp", "bmp"],
+        accept_multiple_files=True,
+    )
 with cam_tab:
     cam = st.camera_input("Chụp trang sách")
-file = cam or up
 
-if file is None:
-    st.session_state.pop("results", None)
+items = []
+for f in ups or []:
+    data = f.getvalue()
+    items.append({"name": f.name, "data": data, "id": hashlib.md5(data).hexdigest()})
+if cam is not None:
+    data = cam.getvalue()
+    items.append({"name": "Ảnh camera", "data": data, "id": hashlib.md5(data).hexdigest()})
+
+if not items:
     c1, c2, c3 = st.columns(3)
-    c1.markdown('<div class="step"><b>1. Chọn ảnh</b><br>Tải ảnh hoặc chụp bằng camera, '
+    c1.markdown('<div class="step"><b>1. Chọn ảnh</b><br>Tải <b>nhiều ảnh</b> cùng lúc hoặc chụp bằng camera; '
                 "trang nằm thẳng và đủ sáng.</div>", unsafe_allow_html=True)
-    c2.markdown('<div class="step"><b>2. Bấm Đọc</b><br>Chọn mô hình ở thanh bên. '
+    c2.markdown('<div class="step"><b>2. Bấm Đọc tất cả</b><br>Chọn mô hình ở thanh bên. '
                 "Có thể so sánh hai mô hình trên cùng một ảnh.</div>", unsafe_allow_html=True)
-    c3.markdown('<div class="step"><b>3. Nhận văn bản</b><br>Xem từng dòng, ảnh có khung và tải file <code>.txt</code>.'
-                "</div>", unsafe_allow_html=True)
+    c3.markdown('<div class="step"><b>3. Nhận văn bản</b><br>Xem từng ảnh, từng dòng, tải một file <code>.txt</code> '
+                "hoặc <code>.zip</code> cho cả lô.</div>", unsafe_allow_html=True)
     st.stop()
 
-data = file.getvalue()
-image_id = hashlib.md5(data).hexdigest()
-image = ImageOps.exif_transpose(Image.open(file)).convert("RGB")
-if st.session_state.get("image_id") != image_id:  # ảnh mới: bỏ kết quả của ảnh cũ
-    st.session_state["image_id"] = image_id
-    st.session_state.pop("results", None)
+cfg = (choice, other, split, mode, rotate)
+done = [it for it in items if result_for(it, cfg)]
+todo = [it for it in items if not result_for(it, cfg)]
 
-prev, ctl = st.columns([1, 2])
-prev.image(image, caption=f"{image.width}×{image.height}px", width="stretch")
-with ctl:
-    st.markdown(f"**Mô hình:** {choice}" + ("" if other == NO_COMPARE else f" · so với **{other}**"))
-    go = st.button("▶ Đọc", type="primary", width="stretch")
+head, btn = st.columns([3, 1])
+with head:
+    st.markdown(f"**{len(items)} ảnh** · đã đọc {len(done)} · chưa đọc {len(todo)} · mô hình: **{choice}**"
+                + ("" if other == NO_COMPARE else f" · so với **{other}**"))
+with btn:
+    go = st.button(f"▶ Đọc {'tất cả' if len(items) > 1 else ''} ({len(todo)} ảnh)" if todo else "✓ Đã đọc hết",
+                   type="primary", width="stretch", disabled=not todo)
+cols = st.columns(min(len(items), 8))
+for k, it in enumerate(items):
+    c = cols[k % len(cols)]
+    c.image(open_image(it["data"]), width="stretch")
+    mark = "✓" if result_for(it, cfg) else "·"
+    c.markdown(f'<div class="thumb-cap">{mark} {it["name"]}</div>', unsafe_allow_html=True)
+
 if go:
-    with st.spinner("Đang tách dòng và đọc…"):
-        main = run_one(image, choice, split, mode, rotate)
-        cmp = None if other == NO_COMPARE else run_one(image, other, split, mode, rotate)
-    st.session_state["results"] = (main, cmp)
+    bar = st.progress(0.0, text="Bắt đầu…")
+    for k, it in enumerate(todo):
+        bar.progress(k / len(todo), text=f"Đang đọc {k + 1}/{len(todo)}: {it['name']}")
+        process(it, cfg)
+    bar.empty()
+    st.rerun()
 
-results = st.session_state.get("results")
-if not results:
-    with ctl:
-        st.info("Bấm **Đọc** để chạy.")
+done = [it for it in items if result_for(it, cfg)]
+if not done:
+    st.info("Bấm **Đọc** để chạy.")
     st.stop()
 
-main, cmp = results
 st.divider()
+if len(done) > 1:
+    st.subheader("Tổng hợp cả lô")
+    rows = []
+    for it in done:
+        r = result_for(it, cfg)
+        m = r["main"]
+        rows.append({"Ảnh": it["name"], "Số dòng": len(m["lines"]) if m else 0,
+                     "Thời gian (s)": round(m["total_s"], 2) if m else None,
+                     "Số ký tự": len(m["text"]) if m else 0,
+                     "Trạng thái": "Lỗi: " + r["error"] if r["error"] else "Đã đọc"})
+    st.dataframe(rows, hide_index=True, width="stretch")
+    txt_all, zip_all = batch_files(done, cfg)
+    d1, d2, _ = st.columns([1, 1, 2])
+    d1.download_button("⬇ Tải tất cả (.txt)", txt_all, "tat_ca.txt", "text/plain", width="stretch")
+    d2.download_button("⬇ Tải tất cả (.zip)", zip_all, "tat_ca.zip", "application/zip", width="stretch")
+    st.divider()
+
+names = [it["name"] for it in done]
+pick = names[0] if len(names) == 1 else st.selectbox("Xem kết quả chi tiết của ảnh", names)
+item = done[names.index(pick)]
+r = result_for(item, cfg)
+if r["error"]:
+    st.error(f"Không đọc được {item['name']}: {r['error']}")
+    st.stop()
+main, cmp = r["main"], r["cmp"]
+uid = item["id"][:8]
 if cmp is None:
-    show_result(main, "m")
+    show_result(main, f"m{uid}")
 else:
     t1, t2, t3 = st.tabs([f"{main['label']}", f"{cmp['label']}", "So sánh hai mô hình"])
     with t1:
-        show_result(main, "m")
+        show_result(main, f"m{uid}")
     with t2:
-        show_result(cmp, "c")
+        show_result(cmp, f"c{uid}")
     with t3:
         show_compare(main, cmp)
