@@ -47,6 +47,7 @@ st.markdown(
     """
 <style>
 #MainMenu, footer {visibility: hidden;}
+[data-testid="stSidebarNav"] {display: none;}  /* dùng st.page_link bên dưới cho menu luôn hiện */
 html, body, [class*="css"] {font-family: "Inter", "Segoe UI", system-ui, sans-serif;}
 .block-container {padding-top: 1.6rem; max-width: 1400px;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600;}
@@ -223,6 +224,9 @@ def show_compare(a, b):
 
 
 with st.sidebar:
+    st.page_link("app.py", label="Đọc ảnh trang sách", icon="📖")
+    st.page_link("pages/1_Ket_qua.py", label="Kết quả thực nghiệm", icon="📊")
+    st.divider()
     st.header("⚙️ Cấu hình")
     choice = st.selectbox("Mô hình OCR", list(OCRS))
     cer = CER_TEST.get(OCRS[choice])
