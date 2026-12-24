@@ -47,6 +47,8 @@ def table(rows):
     } for r in rows])
 
 
+LO = 0.001  # đáy trục log: thanh cột phải có đáy khác 0
+LOG = alt.Scale(type="log", domain=[LO, 0.3], clamp=True)
 FMT = {"CER": st.column_config.NumberColumn(format="%.5f"), "WER": st.column_config.NumberColumn(format="%.4f"),
        "Khớp tuyệt đối": st.column_config.NumberColumn(format="%.4f"), "s/ảnh": st.column_config.NumberColumn(format="%.3f")}
 
@@ -62,12 +64,13 @@ with st.expander("Dòng mở rộng và đối chứng"):
 st.subheader("2. CER trên test (thang log)")
 d = df6.assign(CER=df6["CER"]).sort_values("CER")
 chart = (alt.Chart(d).mark_bar().encode(
-    x=alt.X("CER:Q", scale=alt.Scale(type="log"), title="CER (thang log, thấp hơn là tốt hơn)"),
+    x=alt.X("CER:Q", scale=LOG, title="CER (thang log, thấp hơn là tốt hơn)"),
+    x2=alt.X2Datum(LO),
     y=alt.Y("Hệ thống:N", sort=None, title=None),
     color=alt.condition(alt.datum["Hệ thống"] == best["name"], alt.value("#1ea078"), alt.value("#1e64c8")),
     tooltip=["Hệ thống", alt.Tooltip("CER:Q", format=".5f"), alt.Tooltip("WER:Q", format=".4f")],
 )
-    + alt.Chart(d).mark_text(align="left", dx=4).encode(x="CER:Q", y=alt.Y("Hệ thống:N", sort=None), text=alt.Text("CER:Q", format=".3%"))
+    + alt.Chart(d).mark_text(align="left", dx=4).encode(x=alt.X("CER:Q", scale=LOG), y=alt.Y("Hệ thống:N", sort=None), text=alt.Text("CER:Q", format=".3%"))
 ).properties(height=300)
 st.altair_chart(chart, width="stretch")
 
@@ -76,7 +79,8 @@ with c1:
     st.subheader("3. Val so với test")
     vt = pd.DataFrame(data.val_vs_test()).melt("name", var_name="Tập", value_name="CER")
     st.altair_chart(alt.Chart(vt).mark_bar().encode(
-        x=alt.X("name:N", title=None, sort=None), xOffset="Tập:N", y=alt.Y("CER:Q", scale=alt.Scale(type="log"), title="CER (log)"),
+        x=alt.X("name:N", title=None, sort=None, axis=alt.Axis(labelAngle=-30, labelLimit=120)), xOffset="Tập:N",
+        y=alt.Y("CER:Q", scale=LOG, title="CER (log)"), y2=alt.Y2Datum(LO),
         color="Tập:N", tooltip=["name", "Tập", alt.Tooltip("CER:Q", format=".5f")]).properties(height=320),
         width="stretch")
     st.caption("Val và test sát nhau ở mọi hệ thống: không có dấu hiệu quá khớp vào test. Val của PaddleOCR fine-tune hơi lạc quan "
@@ -99,8 +103,8 @@ post = pd.DataFrame([
     {"Cấu hình": "PaddleOCR fine-tune", "Bước": "+ LLM", "CER": rows6[5]["cer"]},
 ])
 st.altair_chart(alt.Chart(post).mark_bar().encode(
-    x=alt.X("Cấu hình:N", title=None, sort=None), xOffset=alt.XOffset("Bước:N", sort=["OCR", "+ luật", "+ LLM"]),
-    y=alt.Y("CER:Q", scale=alt.Scale(type="log"), title="CER (log)"), color=alt.Color("Bước:N", sort=["OCR", "+ luật", "+ LLM"]),
+    x=alt.X("Cấu hình:N", title=None, sort=None, axis=alt.Axis(labelAngle=0)), xOffset=alt.XOffset("Bước:N", sort=["OCR", "+ luật", "+ LLM"]),
+    y=alt.Y("CER:Q", scale=LOG, title="CER (log)"), y2=alt.Y2Datum(LO), color=alt.Color("Bước:N", sort=["OCR", "+ luật", "+ LLM"]),
     tooltip=["Cấu hình", "Bước", alt.Tooltip("CER:Q", format=".5f")]).properties(height=320), width="stretch")
 st.caption("Luật giảm CER của PaddleOCR gốc (13,45% → 12,41%) nhưng không giúp bản fine-tune; LLM làm tăng CER "
            "(0,246% → 0,298%, 51/3.221 dòng đúng bị sửa sai). Hậu xử lý chỉ có ích khi OCR còn yếu.")
