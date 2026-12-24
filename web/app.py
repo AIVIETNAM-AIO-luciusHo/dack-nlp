@@ -225,7 +225,8 @@ def show_compare(a, b):
 
 with st.sidebar:
     st.page_link("app.py", label="Đọc ảnh trang sách", icon="📖")
-    st.page_link("pages/1_Ket_qua.py", label="Kết quả thực nghiệm", icon="📊")
+    if (Path(__file__).parent / "pages" / "1_Ket_qua.py").exists():  # trang Kết quả có thể chưa merge
+        st.page_link("pages/1_Ket_qua.py", label="Kết quả thực nghiệm", icon="📊")
     st.divider()
     st.header("⚙️ Cấu hình")
     choice = st.selectbox("Mô hình OCR", list(OCRS))
