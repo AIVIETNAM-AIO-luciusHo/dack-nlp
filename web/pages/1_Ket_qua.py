@@ -15,6 +15,7 @@ st.markdown(
     """
 <style>
 #MainMenu, footer {visibility: hidden;}
+[data-testid="stSidebarNav"] {display: none;}  /* dùng st.page_link bên dưới cho menu luôn hiện */
 .block-container {padding-top: 1.6rem; max-width: 1300px;}
 [data-testid="stMetric"] {background: rgba(128,128,128,.10); border: 1px solid rgba(128,128,128,.22);
        border-radius: 12px; padding: .7rem 1rem;}
@@ -22,6 +23,12 @@ st.markdown(
 """,
     unsafe_allow_html=True,
 )
+with st.sidebar:
+    st.markdown("### 📖 Đọc sách tiếng Việt")
+    st.page_link("app.py", label="Đọc ảnh trang sách", icon="📖")
+    st.page_link("pages/1_Ket_qua.py", label="Kết quả thực nghiệm", icon="📊")
+    st.divider()
+
 st.title("📊 Kết quả thực nghiệm")
 st.caption("Tập test 3.518 dòng (chia seed 42, 90/5/5). Mỗi dòng của bảng là đúng một lần chạy test; tham số chọn trên val. "
            "Nguồn: `results/TABLE_FINAL.md`, `results/<run>/metrics.json`, `docs/report/error-analysis.md`.")
