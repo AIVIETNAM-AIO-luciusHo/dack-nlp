@@ -1,5 +1,6 @@
 """Demo: chụp/tải ảnh trang sách -> tách dòng -> OCR -> sửa dấu. Chạy từ gốc repo: streamlit run web/app.py"""
 import hashlib
+import html
 import importlib
 import io
 import sys
@@ -8,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 import streamlit as st
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # streamlit chỉ thêm web/ vào sys.path
 
@@ -18,7 +19,6 @@ from src.page.read import FakeOCR, read_page
 
 OCRS = {
     "PaddleOCR fine-tune (tốt nhất)": "paddleocr_ft",
-    "VietOCR fine-tune": "vietocr_ft",
     "VietOCR gốc": "vietocr",
     "PaddleOCR gốc": "paddleocr_orig",
     "OCR giả (không cần mô hình)": None,
@@ -39,6 +39,8 @@ SPLIT_NAMES = {"paddle": "PaddleOCR phát hiện chữ", "classic": "cổ điể
 MODES = ["Mặc định", "Sửa mạnh (cho OCR yếu)", "Tắt"]
 STRONG = {"min_count": 2, "lam": 1.5, "margin": 14.0}  # tham số T-10, cho OCR yếu (xem src/correct/rules.py)
 NO_COMPARE = "Không so sánh"
+PANE = 760  # chiều cao (px) hai khung ảnh | văn bản, cuộn riêng
+VIEWS = ["Theo dòng", "Kèm ảnh từng dòng", "Sao chép", "OCR thô (trước sửa)"]
 ROTATIONS = {"Tự động": "auto", "Không xoay": 0, "Xoay 90° (ngược chiều kim đồng hồ)": 90,
              "Xoay 180°": 180, "Xoay 270° (= 90° thuận chiều)": 270}
 
@@ -49,7 +51,7 @@ st.markdown(
 #MainMenu, footer {visibility: hidden;}
 [data-testid="stSidebarNav"] {display: none;}  /* dùng st.page_link bên dưới cho menu luôn hiện */
 html, body, [class*="css"] {font-family: "Inter", "Segoe UI", system-ui, sans-serif;}
-.block-container {padding-top: 1.6rem; max-width: 1400px;}
+.block-container {padding-top: 1.6rem; max-width: 1700px;}
 .stButton > button, .stDownloadButton > button {border-radius: 10px; font-weight: 600;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.2);}
 .thumb-cap {font-size: .78rem; opacity: .75; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
@@ -65,6 +67,10 @@ html, body, [class*="css"] {font-family: "Inter", "Segoe UI", system-ui, sans-se
 .step b {font-size: 1.05rem;}
 .pill {display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .8rem;
        background: rgba(30,160,120,.2); border: 1px solid rgba(30,160,120,.5);}
+.ln {display: flex; gap: .8rem; padding: .3rem .5rem; border-radius: 6px; font-size: 1.05rem; line-height: 1.55;}
+.ln:hover {background: rgba(76,141,255,.16);}
+.ln i {flex: 0 0 1.8rem; text-align: right; font-style: normal; font-size: .85rem; line-height: 1.9; color: #ff6b6b;}
+.ln.fixed span {border-bottom: 1px dashed #ffc857;}
 </style>
 <div class="hero"><h1>📖 Đọc sách tiếng Việt: từ ảnh ra văn bản</h1>
 <p>Chụp hoặc tải một trang sách, hệ thống tách dòng, nhận dạng chữ và (tuỳ chọn) sửa dấu.</p></div>
@@ -158,13 +164,28 @@ def batch_files(items, cfg):
 
 
 def draw_boxes(res):
+    """Ảnh trang có khung và số thứ tự từng dòng (trùng số ở cột văn bản)."""
     img = res["page"].image.copy()
     d = ImageDraw.Draw(img)
-    w = max(2, img.width // 400)
+    w = max(2, img.width // 500)
+    font = ImageFont.load_default(size=max(14, img.width // 45))
     for i, ln in enumerate(res["lines"]):
+        x0, y0, _, y1 = ln["box"]
         d.rectangle(ln["box"], outline=(220, 30, 30), width=w)
-        d.text((ln["box"][0] + 2, ln["box"][1] + 2), str(i + 1), fill=(220, 30, 30))
+        # số nằm ở lề trái khung để không che chữ; sát mép ảnh thì lùi vào trong
+        tw = d.textlength(str(i + 1), font=font)
+        d.text((max(0, x0 - tw - 2 * w), (y0 + y1) / 2), str(i + 1), fill=(220, 30, 30), font=font, anchor="lm")
     return img
+
+
+def lines_html(lines):
+    """Văn bản đánh số theo dòng; dòng bị bước sửa dấu đổi có gạch chân, rê chuột xem bản trước sửa."""
+    out = []
+    for i, ln in enumerate(lines):
+        fixed = ln["raw"] != ln["text"]
+        tip = f' title="Trước sửa: {html.escape(ln["raw"])}"' if fixed else ""
+        out.append(f'<div class="ln{" fixed" if fixed else ""}"{tip}><i>{i + 1}</i><span>{html.escape(ln["text"])}</span></div>')
+    return "".join(out)
 
 
 def show_result(res, key):
@@ -181,26 +202,31 @@ def show_result(res, key):
     c5.metric("Tổng", f"{res['total_s']:.2f} s")
     if not n:
         st.warning("Không tìm thấy dòng chữ nào. Thử chọn góc xoay ở thanh bên (chữ phải nằm ngang), chụp gần hơn, đủ sáng.")
+        st.image(res["page"].image, width=480)
         return
     changed = sum(ln["raw"] != ln["text"] for ln in res["lines"])
     rot = f" · đã xoay ảnh {res['rotation']}°" if res["rotation"] else ""
-    st.caption(f"Tách dòng: {SPLIT_NAMES[res['method']]}{rot} · sửa dấu đổi {changed}/{n} dòng.")
-    t_text, t_img, t_lines = st.tabs(["Văn bản", "Ảnh có khung dòng", "Từng dòng"])
-    with t_text:
-        after, before = st.tabs(["Sau sửa dấu", "OCR thô (trước sửa)"])
-        after.text_area("Sau sửa dấu", res["text"], height=380, label_visibility="collapsed", key=f"a{key}")
-        before.text_area("OCR thô", res["raw"], height=380, label_visibility="collapsed", key=f"b{key}")
+    st.caption(f"Tách dòng: {SPLIT_NAMES[res['method']]}{rot} · sửa dấu đổi {changed}/{n} dòng · "
+               "số đỏ trên ảnh trùng số dòng ở cột văn bản.")
+    left, right = st.columns(2, gap="medium")
+    with left:
+        st.markdown("##### 🖼️ Ảnh gốc")
+        boxed = st.toggle("Hiện khung dòng", value=True, key=f"k{key}")
+        with st.container(height=PANE, border=True):
+            st.image(draw_boxes(res) if boxed else res["page"].image, width="stretch")
+    with right:
+        st.markdown("##### 📝 Văn bản OCR")
+        view = st.radio("Cách xem", VIEWS, horizontal=True, label_visibility="collapsed", key=f"v{key}")
+        with st.container(height=PANE, border=True):
+            if view == VIEWS[0]:
+                st.markdown(lines_html(res["lines"]), unsafe_allow_html=True)
+            elif view == VIEWS[1]:
+                for i, ln in enumerate(res["lines"]):
+                    st.image(res["page"].image.crop(ln["box"]), width="stretch")
+                    st.markdown(lines_html([ln]).replace("<i>1</i>", f"<i>{i + 1}</i>"), unsafe_allow_html=True)
+            else:
+                st.code(res["text"] if view == VIEWS[2] else res["raw"], language=None, wrap_lines=True)
         st.download_button("⬇ Tải văn bản (.txt)", res["text"].encode("utf-8"), "trang.txt", "text/plain", key=f"d{key}")
-    with t_img:
-        st.image(draw_boxes(res), caption=f"{n} dòng", width="stretch")
-    with t_lines:
-        for i, ln in enumerate(res["lines"]):
-            a, b = st.columns([2, 3])
-            a.image(res["page"].image.crop(ln["box"]), width="stretch")
-            b.caption(f"Dòng {i + 1}")
-            b.code(ln["text"], language=None, wrap_lines=True)
-            if ln["raw"] != ln["text"]:
-                b.caption(f"Trước sửa: {ln['raw']}")
 
 
 def show_compare(a, b):
@@ -298,7 +324,7 @@ with head:
 with btn:
     go = st.button(f"▶ Đọc {'tất cả' if len(items) > 1 else ''} ({len(todo)} ảnh)" if todo else "✓ Đã đọc hết",
                    type="primary", width="stretch", disabled=not todo)
-cols = st.columns(min(len(items), 8))
+cols = st.columns(8)  # luôn 8 cột: ảnh thu nhỏ, để dành chỗ cho khung so sánh bên dưới
 for k, it in enumerate(items):
     c = cols[k % len(cols)]
     c.image(open_image(it["data"]), width="stretch")
@@ -329,6 +355,9 @@ if len(done) > 1:
                      "Thời gian (s)": round(m["total_s"], 2) if m else None,
                      "Số ký tự": len(m["text"]) if m else 0,
                      "Trạng thái": "Lỗi: " + r["error"] if r["error"] else "Đã đọc"})
+    times = [r["Thời gian (s)"] for r in rows if r["Thời gian (s)"] is not None]
+    if times:
+        st.metric(f"Thời gian trung bình / ảnh ({choice})", f"{sum(times) / len(times):.2f} s")
     st.dataframe(rows, hide_index=True, width="stretch")
     txt_all, zip_all = batch_files(done, cfg)
     d1, d2, _ = st.columns([1, 1, 2])
