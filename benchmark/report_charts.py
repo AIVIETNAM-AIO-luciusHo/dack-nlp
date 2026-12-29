@@ -12,7 +12,12 @@ import matplotlib.pyplot as plt
 
 from src.report import data
 
+DROP = []  # tiền tố tên hệ thống không vẽ (đặt bởi --drop)
 BLUE, GREEN, GREY = "#1e64c8", "#1ea078", "#8a8f98"
+
+
+def _keep(rows, key="name"):
+    return [r for r in rows if not any(r[key].startswith(d) for d in DROP)]
 
 
 def _save(fig, out, name):
@@ -22,7 +27,7 @@ def _save(fig, out, name):
 
 
 def fig_cer_test(rows, out):
-    d = sorted((r for r in rows if r["cer"]), key=lambda r: r["cer"], reverse=True)
+    d = sorted((r for r in _keep(rows) if r["cer"]), key=lambda r: r["cer"], reverse=True)
     best = min(r["cer"] for r in d)
     fig, ax = plt.subplots(figsize=(7.5, 3.6))
     ax.barh([r["name"] for r in d], [r["cer"] for r in d], color=[GREEN if r["cer"] == best else BLUE for r in d])
@@ -35,7 +40,7 @@ def fig_cer_test(rows, out):
 
 
 def fig_val_test(out):
-    d = data.val_vs_test()
+    d = _keep(data.val_vs_test())
     fig, ax = plt.subplots(figsize=(7.5, 3.6))
     w = 0.38
     xs = range(len(d))
@@ -50,7 +55,7 @@ def fig_val_test(out):
 
 
 def fig_speed(rows, out):
-    d = [r for r in rows if r["cer"] and r["sec"]]
+    d = [r for r in _keep(rows) if r["cer"] and r["sec"]]
     fig, ax = plt.subplots(figsize=(6.5, 3.8))
     for r in d:
         ax.scatter(r["sec"], r["cer"], s=70)
@@ -90,7 +95,7 @@ def fig_post(final, rows6, out):
 
 
 def fig_errors(out):
-    errs = data.error_table()
+    errs = _keep(data.error_table())
     cats = [c for c in errs[0] if c not in ("name", "Tổng", "cer")]
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
     left = [0.0] * len(errs)
@@ -107,7 +112,10 @@ def fig_errors(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/report/figures")
-    out = Path(ap.parse_args().out)
+    ap.add_argument("--drop", nargs="*", default=[], help="bỏ các hệ thống có tên bắt đầu bằng chuỗi này (vd. VietOCR fine-tune VietOCR\\ FT)")
+    args = ap.parse_args()
+    out = Path(args.out)
+    DROP.extend(args.drop)
     out.mkdir(parents=True, exist_ok=True)
     final = data.parse_final_table()
     rows6 = data.assignment_rows(final)
