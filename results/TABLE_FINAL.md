@@ -5,7 +5,6 @@
 | PaddleOCR gốc | 0.13454 | 0.5335 | 0.0338 | 3518 | 0.025 | `results/paddleocr_orig-test-20261206-215646` |
 | PaddleOCR gốc + luật (đối chứng) | 0.12413 | 0.4792 | 0.0441 | 3518 | — | `results/paddleocr_orig-test-20261206-215646` + correct({"min_count":2,"lam":1.5,"margin":14.0}) |
 | VietOCR gốc | 0.03763 | 0.1247 | 0.3877 | 3518 | 0.088 | `results/vietocr-test-20261207-221055` |
-| VietOCR fine-tune | 0.00327 | 0.0156 | 0.8971 | 3518 | 0.486 | `results/vietocr_ft-test-20261209-225913` |
 | DeepSeek-OCR | 0.06775 | 0.1318 | 0.3584 | 3518 | 0.968 | `results/deepseek-ocr-test-20261210-233902` |
 | PaddleOCR fine-tune (OCR tốt nhất) | 0.00246 | 0.0120 | 0.9156 | 3518 | 0.010 | `results/paddleocr_ft-test-20261219-234630` |
 | PaddleOCR fine-tune + luật (PARAMS no-op) | 0.00246 | 0.0120 | 0.9156 | 3518 | — | `results/paddleocr_ft-test-20261219-234630` + correct(PARAMS) |
@@ -37,7 +36,6 @@ Tham số `correct()` mặc định (chốt trên val: {'min_count': 0, 'lam': 1
 |---|---|
 | PaddleOCR gốc | 42/50 khớp (8 lệch 1 ký tự dấu do GPU/padding) |
 | VietOCR gốc | 50/50 (cả bản + luật) |
-| VietOCR fine-tune | 50/50 |
 | PaddleOCR fine-tune | 50/50 (test; val 50/50 trước đó) |
 | DeepSeek-OCR | chưa tái chạy (Kaggle) |
 | PaddleOCR gốc + luật | chưa recheck riêng (luật thuần hàm, tất định) |
