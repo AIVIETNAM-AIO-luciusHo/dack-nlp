@@ -26,7 +26,6 @@ OCRS = {
 # CER trên test (3.518 dòng), nguồn results/TABLE_FINAL.md
 CER_TEST = {
     "paddleocr_ft": "0,25%",
-    "vietocr_ft": "0,33%",
     "vietocr": "3,76%",
     "paddleocr_orig": "13,45%",
 }

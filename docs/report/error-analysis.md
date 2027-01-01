@@ -7,7 +7,6 @@
 | [PaddleOCR gốc](../../results/paddleocr_orig-test-20261206-215646/predictions.csv) | 3082 | 4096 | 21 | 9261 | 248 | 375 | 3517 | 20600 | 13.45% |
 | [PaddleOCR FT](../../results/paddleocr_ft-test-20261219-234630/predictions.csv) | 138 | 45 | 3 | 41 | 44 | 53 | 53 | 377 | 0.25% |
 | [VietOCR gốc](../../results/vietocr-test-20261207-221055/predictions.csv) | 912 | 249 | 1134 | 1117 | 1248 | 733 | 369 | 5762 | 3.76% |
-| [VietOCR FT](../../results/vietocr_ft-test-20261209-225913/predictions.csv) | 161 | 50 | 4 | 37 | 89 | 93 | 67 | 501 | 0.33% |
 | [DeepSeek-OCR](../../results/deepseek-ocr-test-20261210-233902/predictions.csv) | 2124 | 857 | 73 | 286 | 5655 | 337 | 1041 | 10373 | 6.77% |
 | [PaddleOCR FT + luật T-18](../../results/paddleocr_ft-test-20261219-234630/predictions.csv) | 138 | 45 | 3 | 41 | 44 | 53 | 53 | 377 | 0.25% |
 | [PaddleOCR FT + LLM](../../results/paddleocr_ft+llm-test-20261222-230747/predictions.csv) | 200 | 52 | 4 | 40 | 46 | 55 | 60 | 457 | 0.30% |
@@ -129,30 +128,6 @@ Bảng trích đoạn thay đổi của tám dòng từ đúng thành sai và ha
 | 000018.jpg | Nhổ phung sao giá biết bao lổi lầm. | Nhồ phung sao giá biết bao lồi lầm | Thanh ×2, Thiếu ×1 |
 | 000040.jpg | m-đình-Long. | - đình-Long. | Ký hiệu ×2 |
 | 000115.jpg | cái vong đó, thì tự nhiên phải để riêng cái vong đó ra mà | xã cải vong đó, thì tự nhiên phải dề riêng cải vong đó ra mà nhau | Thanh ×3, Mũ/râu/đ ×1, Thừa ×8 |
-
-</details>
-
-<details><summary>VietOCR FT · số lỗi theo độ dài nhãn và 10 ví dụ test</summary>
-
-| Ký tự nhãn | Số dòng | Thanh | Mũ/râu/đ | Hoa | Thiếu | Thừa | Ký hiệu | Khác |
-|---|---|---|---|---|---|---|---|---|
-| ≤20 | 551 | 6 | 5 | 1 | 9 | 18 | 9 | 2 |
-| 21–40 | 659 | 26 | 6 | 1 | 10 | 19 | 15 | 14 |
-| 41–60 | 1686 | 95 | 23 | 2 | 16 | 37 | 50 | 38 |
-| >60 | 622 | 34 | 16 | 0 | 2 | 15 | 19 | 13 |
-
-| Ảnh | Nhãn | Dự đoán | Phép sửa |
-|---|---|---|---|
-| 000460.jpg | mình đủ làm thầy người, mà xem người như | mình đũ làm thầy người, mà xem người như | Thanh ×1 |
-| 000214.jpg | Số này là số đậu khoa cao, làm quan lớn, giàu-sang | Số nầy là số đậu khoa cao, làm quan lớn, giàu-sang | Mũ/râu/đ ×1 |
-| 028678.jpg | Sao anh ngây thơ thế? Ừ, đúng là ngôi lầu | Sao anh ngây thơ thế? ừ, đúng là ngôi lầu | Hoa ×1 |
-| 001044.jpg | Đức Thái-Thượng đặt kinh Cảm Ứng mà&#124; | Đức Thái-Thượng đặt kinh Cảm Ứng mà | Thiếu ×1 |
-| 002530.jpg | thuận,khi mới vào cung bà được liệt vào hàng Cơ, càng ngày càng | thuận, khi mới vào cung bà được liệt vào hàng Cơ, càng ngày càng | Thừa ×1 |
-| 000218.jpg | Mạng-môn xương cao. - Cổ lộ đốt xương.– Xương | Mạng-môn xương cao. – Cổ lộ đốt xương.– Xương | Ký hiệu ×1 |
-| 000412.jpg | Anh em hậu bạn ít được nhờ, một mình dựng nên gia- | Anh em bậu bạn ít được nhờ, một mình dựng nên gia- | Khác ×1 |
-| 000040.jpg | m-đình-Long. | « đình-Long. | Ký hiệu ×2 |
-| 000048.jpg | Muốn cho trưởng thọ chở vào thị phi. | Muốn cho trường thọ chớ vào thị phi. | Thanh ×2 |
-| 000115.jpg | cái vong đó, thì tự nhiên phải để riêng cái vong đó ra mà | cái vong đó, thì tự nhiên phải dễ riêng cái vong đó ra mà | Thanh ×1, Mũ/râu/đ ×1 |
 
 </details>
 

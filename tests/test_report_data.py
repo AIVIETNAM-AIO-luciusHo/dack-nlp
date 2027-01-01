@@ -10,7 +10,7 @@ def test_assignment_rows_complete():
 
 def test_val_vs_test_and_errors():
     vt = data.val_vs_test()
-    assert {"PaddleOCR fine-tune", "VietOCR fine-tune"} <= {r["name"] for r in vt}
+    assert {"PaddleOCR fine-tune", "VietOCR gốc"} <= {r["name"] for r in vt}
     errs = data.error_table()
     assert errs[0]["name"].startswith("PaddleOCR gốc") and errs[0]["Tổng"] > 0
     assert data.leak_summary()

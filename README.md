@@ -64,26 +64,6 @@ python tools/train.py -c $ROOT/src/ocr/paddleocr_ft.yml -o Global.pretrained_mod
 Trọng số suy luận (`inference.pdiparams`) sha256 `bdfa4430f21c6a4f7e06fbea840fc2b087ce4c566d86a49f0b57ec7a9be7956f`, **không nằm trong git**; đặt ở `work/ft/infer` (hoặc `PADDLE_FT_DIR`). Đo: `PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft --split test`.
 Các hướng thất bại cục bộ (latin v5 mobile, đoạn ngắn…) và runbook: [docs/research/paddleocr-finetune.md](docs/research/paddleocr-finetune.md).
 
-## Fine-tune VietOCR (T-16)
-VietOCR gốc cắt ảnh ở rộng 512 px (dòng của dữ liệu này rộng ~570 px ở cao 32) và thiếu `–“”—«»•ç`. Bản fine-tune dùng rộng tối đa 1024, vocab mở rộng, AMP, 32 000 bước, batch 16 (~2 giờ, RTX 3050 6 GB, ~71 ảnh/s). Trọng số **không nằm trong git**; tạo lại:
-```bash
-mkdir -p work/ft work/vt && python3 - <<'PY'   # danh sách (ảnh<TAB>nhãn), bỏ dòng có ký tự ngoài vocab mở rộng
-import re
-v = re.search(r"vocab: '(.*)'\n", open("src/ocr/vietocr_cfg/base.yml", encoding="utf-8").read()).group(1).replace("''", "'")
-V = set(v + "–“”—«»•ç")
-lab = dict(l.split("\t", 1) for l in open("my-docs/data/data/labels.txt", encoding="utf-8").read().splitlines())
-for name, split, n in (("train_ext_list", "train", None), ("val500_ext_list", "val", 500)):
-    ps = open(f"splits/{split}.txt").read().split()[:n]
-    rows = [f"{p}\t{lab[p]}" for p in ps if all(c in V for c in lab[p])]
-    open(f"work/ft/{name}.txt", "w", encoding="utf-8").write("\n".join(rows) + "\n")
-PY
-cd work/vt && PYTHONPATH=../.. ../../envs/vietocr/bin/python -m src.ocr.vietocr_train --iters 32000 --valid-every 4000 \
-  --train-list $PWD/../ft/train_ext_list.txt --val-list $PWD/../ft/val500_ext_list.txt --out $PWD/out   # chạy ở work/vt: lmdb tạo tại chỗ
-mkdir -p ../vietocr_ft && cp out/last.pth ../vietocr_ft/best.pth   # last.pth có CER val thấp hơn best.pth (xem dưới)
-cd ../.. && PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split val
-```
-Kết quả val (3518 ảnh, chọn checkpoint theo val): `last.pth` CER **0,0030**, `best.pth` (theo acc val500) CER 0,0035, gốc 0,0365. sha256 trọng số dùng: `9098cf4b9f1f28dd3646686edc6614d5c1e9b5a3e64df7a2ecb3b096fa26dd42`. Test chỉ chạy một lần ở T-17.
-
 ## Cấu trúc
 `src/{data,eval,ocr,correct}` mã nguồn · `src/page/` ảnh trang → ảnh dòng ([so sánh cách tách dòng](docs/research/page-lines.md)) · `web/` giao diện demo Streamlit ([cách chạy](web/README.md)) · `benchmark/` chạy đo · `tests/` · `splits/` danh sách chia dữ liệu · `results/` kết quả từng lần chạy.
 
@@ -105,7 +85,6 @@ Kết quả trên **test** (3518 dòng; tham số chọn trên val, mỗi dòng 
 | PaddleOCR gốc | 0,13454 | 0,5335 | 0,0338 | `results/paddleocr_orig-test-20261206-215646` |
 | PaddleOCR gốc + luật (đối chứng) | 0,12413 | 0,4792 | 0,0441 | cùng run + `correct({"min_count":2,"lam":1.5,"margin":14.0})` |
 | VietOCR gốc | 0,03763 | 0,1247 | 0,3877 | `results/vietocr-test-20261207-221055` |
-| VietOCR fine-tune (dự phòng) | 0,00327 | 0,0156 | 0,8971 | `results/vietocr_ft-test-20261209-225913` |
 | DeepSeek-OCR | 0,06775 | 0,1318 | 0,3584 | `results/deepseek-ocr-test-20261210-233902` |
 | **PaddleOCR fine-tune (OCR tốt nhất)** | **0,00246** | 0,0120 | 0,9156 | `results/paddleocr_ft-test-20261219-234630` |
 | PaddleOCR fine-tune + luật (`PARAMS` no-op) | 0,00246 | 0,0120 | 0,9156 | cùng run + `correct(PARAMS)` |
@@ -118,9 +97,8 @@ Kết quả trên **test** (3518 dòng; tham số chọn trên val, mỗi dòng 
 # 1. PaddleOCR gốc / 2. PaddleOCR fine-tune (trọng số theo mục "Fine-tune PaddleOCR", sha256 ở đó)
 PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_orig --split test
 PYTHONPATH=. envs/paddle/bin/python -m benchmark.run --model paddleocr_ft   --split test
-# 3. VietOCR gốc / 4. VietOCR fine-tune (trọng số theo mục "Fine-tune VietOCR")
+# 3. VietOCR gốc
 PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr --split test
-VIETOCR_FT_WEIGHTS=work/vietocr_ft/best.pth PYTHONPATH=. envs/vietocr/bin/python -m benchmark.run --model vietocr_ft --split test
 ```
 - **DeepSeek-OCR:** không chạy cục bộ (FP16 cần > 6 GB VRAM); chạy trên Kaggle T4 bằng notebook `docs/research/deepseek-full.ipynb`, xem [docs/research/deepseek-ocr.md](docs/research/deepseek-ocr.md). Bảng chỉ kiểm lại số từ `predictions.csv`.
 - **Luật:** hàm thuần trên `predictions.csv` của run OCR; ghép bảng bằng `benchmark.final_table` (dòng `|rules` dùng `PARAMS`, `|rules:{...}` đặt tham số tường minh):

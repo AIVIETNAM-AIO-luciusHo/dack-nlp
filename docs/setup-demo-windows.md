@@ -59,17 +59,15 @@ sha256sum "$TEMP/vgg_transformer.pth.part"
 # phải ra 380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59, rồi mới:
 mv "$TEMP/vgg_transformer.pth.part" "$TEMP/vgg_transformer.pth"
 ```
-**VietOCR fine-tune (đọc tốt hơn nhiều):** file `work/vietocr_ft/best.pth` không nằm trong git. Xin từ người đã train (sha256 trong README gốc) và chép vào đúng chỗ đó. Chưa có thì dùng VietOCR gốc.
-
 ## 5. Mở app
 PowerShell, thư mục gốc repo. Gõ **đủ đường dẫn**: gõ `streamlit` trống sẽ chạy nhầm bản của `.venv` (lỗi `No module named 'torch'`).
 ```powershell
 envs\vietocr\Scripts\streamlit.exe run web/app.py
 ```
 Ở thanh bên:
-- **Mô hình OCR:** "VietOCR fine-tune" (hoặc "VietOCR gốc").
+- **Mô hình OCR:** "VietOCR gốc" (hoặc "PaddleOCR gốc").
 - **Tách dòng:** "Tự động" (sẽ dùng Paddle; dòng chú thích dưới kết quả ghi rõ cách đã dùng).
-- **Sửa dấu:** "Mặc định" với fine-tune, "Sửa mạnh" với OCR yếu.
+- **Sửa dấu:** "Mặc định" với PaddleOCR fine-tune, "Sửa mạnh" với OCR yếu.
 
 Tải ảnh trang lên → bấm **Đọc**. Lần đầu tách dòng mất ~1 phút (khởi động Paddle), các lần sau ~1 s; OCR ~0,5 s/dòng trên CPU.
 
