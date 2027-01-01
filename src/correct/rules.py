@@ -24,7 +24,7 @@ CACHE = Path("work/correct_cache.pkl")
 WORD = re.compile(r"[^\W\d_]+")
 
 # Tham số (T-10 chỉnh trên val)
-# T-18: no-op (min_count 0 coi mọi từ là "đã biết", margin vô cực). Trên OCR VietOCR fine-tune (val CER 0,0030) mọi cấu hình
+# T-18: no-op (min_count 0 coi mọi từ là "đã biết", margin vô cực). Trên OCR đã fine-tune (val CER ~0,003) mọi cấu hình
 # trong lưới 72 điểm đều làm CER xấu đi (tốt nhất 0,0037; cấu hình T-10 0,0041): nhãn có chính tả cổ ("nghiã") mà OCR đọc đúng.
 # Muốn bật lại sửa dấu cho OCR yếu hơn (PaddleOCR gốc): truyền params, ví dụ {"min_count": 2, "lam": 1.5, "margin": 14.0}.
 PARAMS = {"min_count": 0, "lam": 1.0, "margin": 1e9}

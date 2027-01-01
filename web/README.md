@@ -23,7 +23,6 @@ streamlit run web/app.py             # mở http://localhost:8501
 ## Thay OCR giả bằng mô hình thật
 Mô hình thật chạy trong môi trường riêng `envs/<tên>` (xem README gốc). Cài streamlit vào đúng môi trường đó, rồi chạy app bằng streamlit của môi trường ấy:
 ```bash
-# VietOCR fine-tune (CER tốt nhất): trọng số ở work/vietocr_ft/best.pth hoặc VIETOCR_FT_WEIGHTS=<đường dẫn>
 uv pip install --python envs/vietocr/bin/python streamlit==1.68.0   # chỉ streamlit: giữ pillow 13.0.0/numpy đã ghim của env
 envs/vietocr/bin/streamlit run web/app.py
 ```
@@ -32,7 +31,7 @@ Trên Windows (PowerShell), đường dẫn là `Scripts\` thay cho `bin/`. Các
 uv pip install --python envs\vietocr\Scripts\python.exe streamlit==1.68.0
 envs\vietocr\Scripts\streamlit.exe run web/app.py
 ```
-Sau đó chọn **VietOCR fine-tune** ở thanh bên. Chưa có `work/vietocr_ft/best.pth` (không nằm trong git, xin từ người đã train hoặc train lại theo README gốc) thì chọn **VietOCR gốc**. Nếu nạp mô hình lỗi (thiếu thư viện hoặc trọng số), app báo lỗi rồi tạm dùng OCR giả.
+Sau đó chọn **VietOCR gốc** ở thanh bên.
 
 `envs/vietocr` mặc định không có `paddleocr`, nên ở đó app tách dòng bằng cách cổ điển (hỏng với ảnh chụp nền rối: "Không tìm thấy dòng chữ nào"). Muốn tách dòng bằng Paddle *và* đọc bằng VietOCR thì cài thêm `paddlepaddle` (CPU), `paddleocr`, `paddlex` vào `envs/vietocr`, hạ numpy xuống 2.3.5 (paddlex đòi `<2.4`). Đã chạy thử trên Windows CPU (12/2026); lệnh từng bước: [docs/setup-demo-windows.md](../docs/setup-demo-windows.md).
 
@@ -53,7 +52,7 @@ Chọn **PaddleOCR fine-tune** ở thanh bên. Chế độ sửa dấu nên đ�
 Muốn thêm một mô hình khác: viết `src/ocr/<tên>.py` có lớp `Model` với hàm `predict(paths) -> list[str]` (cùng hợp đồng với `benchmark/run.py`), rồi thêm một dòng vào `OCRS` trong `web/app.py`.
 
 **Chế độ sửa dấu:**
-- *Mặc định (T-18)*: cấu hình đã chốt cho VietOCR fine-tune. Gần như không đổi gì, vì trên mô hình này mọi cấu hình sửa đều làm CER val xấu đi.
+- *Mặc định (T-18)*: cấu hình đã chốt cho OCR đã fine-tune (PaddleOCR fine-tune). Gần như không đổi gì, vì trên mô hình này mọi cấu hình sửa đều làm CER val xấu đi.
 - *Sửa mạnh (T-10)*: dùng cho OCR yếu như PaddleOCR gốc.
 - *Tắt*: không sửa dấu.
 

@@ -14,9 +14,9 @@ ASSIGNMENT = [
     ("OCR tốt nhất + luật", "PaddleOCR fine-tune + luật"),
     ("OCR tốt nhất + LLM DeepSeek", "PaddleOCR fine-tune + LLM"),
 ]
-EXTRA = [("VietOCR fine-tune (mở rộng)", "VietOCR fine-tune"), ("PaddleOCR gốc + luật (đối chứng)", "PaddleOCR gốc + luật")]
+EXTRA = [("PaddleOCR gốc + luật (đối chứng)", "PaddleOCR gốc + luật")]
 # hệ thống -> tiền tố thư mục results để lấy val
-VAL_RUNS = {"PaddleOCR gốc": "paddleocr_orig", "VietOCR gốc": "vietocr", "VietOCR fine-tune": "vietocr_ft",
+VAL_RUNS = {"PaddleOCR gốc": "paddleocr_orig", "VietOCR gốc": "vietocr",
             "DeepSeek-OCR": "deepseek-ocr", "PaddleOCR fine-tune": "paddleocr_ft", "PaddleOCR fine-tune + LLM": "paddleocr_ft+llm"}
 
 

@@ -25,7 +25,7 @@ Tài liệu này là khung dàn ý cho **[T-24] Báo cáo PDF 5-6 trang (`#61`)*
   * **3.1. Nhóm mô hình OCR:**
     * *PaddleOCR gốc (`PP-OCRv6 medium`):* Chạy chế độ chỉ nhận dạng làm baseline (`src/ocr/paddleocr_orig.py`).
     * *PaddleOCR fine-tune:* Chuyển đổi `train` sang định dạng nhận dạng của PaddleOCR và huấn luyện tinh chỉnh với batch nhỏ phù hợp GPU 6 GB (`#47`, `#49`).
-    * *VietOCR (`vgg_transformer`) gốc và fine-tune:* Đánh giá mô hình tiền huấn luyện (`src/ocr/vietocr.py`) và bản tinh chỉnh trên tập train của lớp (`src/ocr/vietocr_ft.py`, `src/ocr/vietocr_train.py`, `#49`).
+    * *VietOCR (`vgg_transformer`) gốc:* Đánh giá mô hình tiền huấn luyện (`src/ocr/vietocr.py`).
     * *DeepSeek-OCR:* Đánh giá khả thi FP16/8-bit/4-bit trên Kaggle T4 (`docs/research/deepseek-ocr.md`) và chạy đầy đủ `val/test` (`#54`). *(Ghi chú: lớp cho phép linh hoạt thay đổi mô hình so sánh nếu vướng giới hạn phần cứng/tương thích).*
   * **3.2. Nhóm hậu xử lý sửa lỗi:**
     * *OCR tốt nhất + sửa bằng luật:* Bộ sửa dấu dựa trên luật + tần suất xây từ `vi_syllables.txt` và `vi_corpus.txt` (không đọc `test`), đảm bảo giữ dấu câu, chữ số, hoa/thường và tính idempotent (`src/correct/rules.py`). Bản MVP chốt tham số trên `val`: `{'min_count': 2, 'lam': 1.5, 'margin': 14.0}` (`results/MVP_TABLE.md`); bản cập nhật cho OCR tốt nhất mới nằm ở `#50`.
@@ -34,7 +34,7 @@ Tài liệu này là khung dàn ý cho **[T-24] Báo cáo PDF 5-6 trang (`#61`)*
 * **Số liệu cần có & nguồn:** Phiên bản trọng số, siêu tham số train/suy luận, tham số `correct()`, VRAM đỉnh và kết quả recheck 50 mẫu - lấy từ `src/ocr/vietocr_cfg/*.yml`, `results/MVP_TABLE.md`, `docs/research/deepseek-ocr.md`, `docs/research/llm-correction.md` (`#36`) và `results/<run>/meta.json`.
 
 ### Mục 4. Kết quả thực nghiệm (~1.0 trang)
-* **Nội dung chính:** Trình bày bảng kết quả chính thức trên tập `test` (`n = 3.518`) cho đủ 6 dòng đề bài (kèm dòng mở rộng `VietOCR fine-tune`), phân tích mức cải thiện khi fine-tune so với OCR gốc, tác động của sửa lỗi bằng luật vs LLM và sự đánh đổi giữa CER, tốc độ và VRAM.
+* **Nội dung chính:** Trình bày bảng kết quả chính thức trên tập `test` (`n = 3.518`) cho đủ 6 dòng đề bài , phân tích mức cải thiện khi fine-tune so với OCR gốc, tác động của sửa lỗi bằng luật vs LLM và sự đánh đổi giữa CER, tốc độ và VRAM.
 * **Số liệu cần có & nguồn:** Toàn bộ cột CER, WER, Exact Match và kết quả recheck 50 mẫu - lấy từ `results/MVP_TABLE.md`, bảng cuối (`#59`), `#49`, `#54` và từng thư mục `results/<run>/metrics.json`.
 
 ### Mục 5. Phân tích lỗi (~0.8 trang)
@@ -68,10 +68,7 @@ Tài liệu này là khung dàn ý cho **[T-24] Báo cáo PDF 5-6 trang (`#61`)*
 
 | # | Mô hình / Cấu hình | Tập | CER | WER | Khớp tuyệt đối (Exact) | Nguồn (`results/<run>` / Issue) |
 |---:|---|---|---:|---:|---:|---|
-| 3b | VietOCR fine-tune (`vgg_transformer`) | `val` | `0.0030` *(đã có)* | TBD | TBD | `results/vietocr_ft-val-20261209-222750` |
-| 3b | VietOCR fine-tune (`vgg_transformer`) | `test` | TBD *(tester chạy ở `#49`)* | TBD | TBD | `results/vietocr_ft-test-20261209-225913` · Issue `#49` |
 
-*(Ghi chú: Nếu `VietOCR fine-tune` được chốt làm "OCR tốt nhất mới" ở bảng `TABLE_V2` tại `#49`, báo cáo sẽ ghi rõ tên mô hình gốc dùng cho dòng 5 và dòng 6.)*
 
 ---
 
@@ -84,7 +81,6 @@ Tài liệu này là khung dàn ý cho **[T-24] Báo cáo PDF 5-6 trang (`#61`)*
 | **MVP - VietOCR gốc** | CER `0.0376`, WER `0.1247`, Exact `0.3877`; recheck 50 mẫu (`50/50` khớp) | `results/MVP_TABLE.md`, `results/vietocr-test-20261207-221055` | Đã có |
 | **MVP - VietOCR + luật** | Tham số `{'min_count': 2, 'lam': 1.5, 'margin': 14.0}`; CER `0.0376`, WER `0.1234`, Exact `0.3943`; recheck `50/50`; tỉ lệ thay đổi trên nhãn đúng (`US2`) | `results/MVP_TABLE.md`, `benchmark/correct_report.py`, `src/correct/rules.py` | Đã có (bản MVP) |
 | **Phân tích lỗi MVP (val)** | 2.085/3.518 dòng sai (207 sai hoa/thường); 1.262/5.472 lỗi ký tự (23,1%) thuần dấu; 931/5.472 (17,0%) thuần dấu thanh | `results/MVP_TABLE.md` | Đã có |
-| **GĐ2 - VietOCR fine-tune** | CER `val` `0.0030`; CER/WER/Exact `test`, recheck 50 mẫu, cấu hình huấn luyện | `results/vietocr_ft-val-20261209-222750`, `results/vietocr_ft-test-20261209-225913`, Issue `#49` | Chờ xác nhận `#49` |
 | **GĐ2 - PaddleOCR fine-tune** | CER, WER, Exact, cấu hình batch 6 GB, recheck 50 mẫu trên `test` | Issue `#47`, `#49` (`TABLE_V2`) → `results/<run>` | Chưa xong |
 | **GĐ2 - DeepSeek-OCR** | Khả thi val20 FP16 (`CER 44.60%`, `WER 87.57%`, `0.874 s/ảnh`, VRAM đỉnh `6594.8 MiB`); số liệu toàn tập `val/test` | `docs/research/deepseek-ocr.md`, `results/deepseek-ocr-val20-fp16-20261208-181031-098089`, Issue `#54` | Chờ `#54` |
 | **GĐ2 - Sửa bằng luật (mới)** | CER, WER, Exact sau khi chỉnh `correct()` cho OCR tốt nhất mới | Issue `#50`, `#59` → `results/<run>` | Chưa xong |
