@@ -26,6 +26,8 @@
 \usepackage{titlesec}
 \usepackage{setspace}
 \usepackage[hidelinks]{hyperref}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!25},aboveskip=3pt,belowskip=3pt,xleftmargin=0.6em,xrightmargin=0.3em,breakindent=1em}
 
 \renewcommand{\tablename}{Bảng}
 \renewcommand{\figurename}{Hình}
@@ -112,58 +114,96 @@ KHOA CÔNG NGHỆ THÔNG TIN
 
 Nhận dạng chữ in (OCR) trên sách tiếng Việt cổ và cận đại đặt ra nhiều thách thức đặc thù so với văn bản hiện đại: hệ thống dấu thanh và dấu mũ/râu xếp chồng dày đặc, quy tắc đặt dấu và chính tả cũ (ví dụ ``nghiã'', ``phiá'', ``Chuá'', ``bỡi''), cách dùng dấu gạch nối giữa các âm tiết cùng ảnh quét có nhiễu nền hoặc mất nét. Mục tiêu của đồ án là xây dựng và đánh giá có hệ thống quy trình đọc văn bản từ ảnh dòng chữ tiếng Việt qua hai giai đoạn chính: nhận dạng ký tự bằng mô hình OCR và hậu xử lý sửa lỗi dấu, chính tả.
 
-Đồ án triển khai và so sánh đầy đủ 6 cấu hình chuẩn theo yêu cầu đề bài: (1) PaddleOCR gốc, (2) PaddleOCR fine-tune, (3) VietOCR gốc, (4) DeepSeek-OCR, (5) OCR tốt nhất kết hợp sửa lỗi bằng luật, và (6) OCR tốt nhất kết hợp sửa lỗi bằng mô hình ngôn ngữ lớn (LLM DeepSeek). Ngoài ra, nhóm bổ sung thêm hai cấu hình mở rộng gồm VietOCR fine-tune để đối chiếu hiệu quả tinh chỉnh giữa các kiến trúc, và PaddleOCR gốc kết hợp luật làm đối chứng nhằm kiểm chứng trường hợp hậu xử lý phát huy tác dụng. Toàn bộ thực nghiệm được thiết kế dưới ràng buộc phần cứng thực tế của nhóm là một GPU RTX~3050 6~GB dùng chung, kết hợp tài nguyên đám mây (Google Colab T4 và Kaggle T4) cho các tác vụ huấn luyện hoặc suy luận vượt quá dung lượng VRAM cục bộ.
+Đồ án triển khai và so sánh đầy đủ 6 cấu hình chuẩn theo yêu cầu đề bài: (1) PaddleOCR gốc, (2) PaddleOCR fine-tune, (3) VietOCR gốc, (4) DeepSeek-OCR, (5) OCR tốt nhất kết hợp sửa lỗi bằng luật, và (6) OCR tốt nhất kết hợp sửa lỗi bằng mô hình ngôn ngữ lớn (LLM DeepSeek). Ngoài ra, nhóm bổ sung một cấu hình đối chứng là PaddleOCR gốc kết hợp luật, nhằm kiểm chứng trường hợp hậu xử lý phát huy tác dụng. Toàn bộ thực nghiệm được thiết kế dưới ràng buộc phần cứng thực tế của nhóm là một GPU RTX~3050 6~GB dùng chung, kết hợp tài nguyên đám mây (Google Colab T4 và Kaggle T4) cho các tác vụ huấn luyện hoặc suy luận vượt quá dung lượng VRAM cục bộ.
 
 % ==================== MỤC 2 ====================
 \section{Dữ liệu và thiết lập đánh giá}
 
-\textbf{Bộ dữ liệu và tài nguyên ngôn ngữ:} Tập dữ liệu gồm 70.355 ảnh dòng chữ tiếng Việt kèm nhãn nguyên văn (\texttt{labels.txt}), đi kèm các tài nguyên ngôn ngữ phục vụ hậu xử lý và xây dựng từ điển: \texttt{vi\_corpus.txt} (khoảng 884 nghìn dòng văn bản), \texttt{vi\_syllables.txt} (khoảng 8,5 nghìn âm tiết kèm tần suất) và \texttt{vi\_dict.txt} (246 ký tự hợp lệ).
+\textbf{Bộ dữ liệu và tài nguyên ngôn ngữ:} Tập dữ liệu gồm 70.355 ảnh dòng chữ tiếng Việt kèm nhãn nguyên văn (\texttt{labels.txt}), đi kèm các tài nguyên ngôn ngữ phục vụ hậu xử lý và xây dựng từ điển: \path{vi_corpus.txt} (khoảng 884 nghìn dòng văn bản), \path{vi_syllables.txt} (khoảng 8,5 nghìn âm tiết kèm tần suất) và \path{vi_dict.txt} (246 ký tự hợp lệ).
 
-\textbf{Quy trình chia tập và kiểm tra chống rò rỉ:} Dữ liệu được chia một lần cố định theo tỷ lệ \texttt{train / val / test = 90 / 5 / 5} với \texttt{seed = 42}, tương ứng 63.319 ảnh huấn luyện, 3.518 ảnh xác thực và 3.518 ảnh kiểm thử (tổng 153.117 ký tự nhãn trên tập \texttt{test}). Toàn bộ 905 nhãn trùng được gom vào cùng một tập trước khi chia nhằm tránh rò rỉ nội dung giữa huấn luyện và đánh giá. Mọi chuỗi văn bản đều được chuẩn hóa về dạng Unicode NFC trước khi tính độ đo. Kết quả kiểm tra tự động trong \texttt{results/TABLE\_FINAL.md} xác nhận đạt toàn bộ tiêu chí:
+\textbf{Quy trình chia tập và kiểm tra chống rò rỉ:} Dữ liệu được chia một lần cố định theo tỷ lệ \path{train / val / test = 90 / 5 / 5} với \texttt{seed = 42}, tương ứng 63.319 ảnh huấn luyện, 3.518 ảnh xác thực và 3.518 ảnh kiểm thử (tổng 153.117 ký tự nhãn trên tập \texttt{test}). Toàn bộ 905 nhãn trùng được gom vào cùng một tập trước khi chia nhằm tránh rò rỉ nội dung giữa huấn luyện và đánh giá. Mọi chuỗi văn bản đều được chuẩn hóa về dạng Unicode NFC trước khi tính độ đo. Kết quả kiểm tra tự động trong \path{results/TABLE_FINAL.md} xác nhận đạt toàn bộ tiêu chí:
 \begin{itemize}
   \item Giao giữa tập kiểm thử với tập huấn luyện và tập xác thực đều bằng 0 ($\text{test} \cap \text{train} = 0$, $\text{test} \cap \text{val} = 0$) trên cả đường dẫn ảnh lẫn nội dung nhãn nguyên văn.
-  \item Mã băm \texttt{sha256} của \texttt{splits/test.txt} (\texttt{5fb895bf799f2998...}) khớp với \texttt{meta.json} ở mọi lần chạy kiểm thử.
-  \item Bộ tạo từ điển cho mô-đun sửa lỗi đã loại bỏ đúng 2.357 dòng trong \texttt{vi\_corpus.txt} trùng nhãn \texttt{val}/\texttt{test}.
+  \item Mã băm \texttt{sha256} của \path{splits/test.txt} (\texttt{5fb895bf799f2998...}) khớp với \texttt{meta.json} ở mọi lần chạy kiểm thử.
 \end{itemize}
 
-\textbf{Quy tắc thực nghiệm và chỉ số đo:} Mọi quyết định chọn mô hình, checkpoint, siêu tham số hậu xử lý và prompt đều thực hiện hoàn toàn trên tập \texttt{val}; tập \texttt{test} chỉ chạy đúng một lần cho mỗi dòng của bảng kết quả cuối và không điều chỉnh lại tham số theo kết quả kiểm thử. Ba chỉ số đánh giá chính gồm tỷ lệ lỗi ký tự mức corpus (CER, tổng khoảng cách Levenshtein chia cho tổng ký tự nhãn), tỷ lệ lỗi từ (WER) và tỷ lệ dòng khớp tuyệt đối (Exact Match). Để kiểm chứng tính tái lập, nhóm chạy lại ngẫu nhiên 50 mẫu (\texttt{benchmark/recheck.py}, \texttt{seed = 13}) và đối chiếu với \texttt{predictions.csv}: VietOCR gốc, VietOCR fine-tune và PaddleOCR fine-tune đều khớp 50/50; PaddleOCR gốc khớp 42/50 (8 mẫu lệch 1 ký tự dấu do khác biệt phần cứng GPU và padding).
+\textbf{Quy tắc thực nghiệm và chỉ số đo:} Mọi quyết định chọn mô hình, checkpoint, siêu tham số hậu xử lý và prompt đều thực hiện hoàn toàn trên tập \texttt{val}; tập \texttt{test} chỉ chạy đúng một lần cho mỗi dòng của bảng kết quả cuối và không điều chỉnh lại tham số theo kết quả kiểm thử. Ba chỉ số đánh giá chính gồm tỷ lệ lỗi ký tự mức corpus (CER, tổng khoảng cách Levenshtein chia cho tổng ký tự nhãn), tỷ lệ lỗi từ (WER) và tỷ lệ dòng khớp tuyệt đối (Exact Match). Để kiểm chứng tính tái lập, nhóm chạy lại ngẫu nhiên 50 mẫu (\path{benchmark/recheck.py}, \texttt{seed = 13}) và đối chiếu với \texttt{predictions.csv}: VietOCR gốc và PaddleOCR fine-tune đều khớp 50/50; PaddleOCR gốc khớp 42/50 (8 mẫu lệch 1 ký tự dấu do khác biệt phần cứng GPU và padding).
 
 % ==================== MỤC 3 ====================
 \section{Phương pháp thực hiện}
 
 \subsection{Nhóm mô hình nhận dạng ký tự (OCR)}
-\begin{itemize}
-  \item \textbf{PaddleOCR gốc:} Sử dụng mô hình nhận dạng tiền huấn luyện \texttt{PP-OCRv6 medium} ở chế độ chỉ nhận dạng (\texttt{src/ocr/paddleocr\_orig.py}) làm mốc cơ sở.
-  \item \textbf{PaddleOCR fine-tune:} Khởi tạo từ trọng số tiền huấn luyện \texttt{PP-OCRv6 small rec} và thay lớp đầu ra CTC theo bộ 246 ký tự của \texttt{vi\_dict.txt} (do từ điển gốc thiếu nhiều ký tự tiếng Việt xếp chồng dấu như ``ạ'', ``ậ'', ``ệ''); trọng số các ký tự trùng được kế thừa trực tiếp, ký tự mới khởi tạo ngẫu nhiên. Mô hình được tinh chỉnh với kích thước ảnh $48 \times 1536$, \texttt{batch = 16}, AMP~O1, tốc độ học \texttt{2e-4} (warmup 1 epoch, lịch cosine) trong 12 epoch (47.484 bước) trên Colab~T4, chọn checkpoint \texttt{best\_accuracy} theo 500 mẫu xác thực (\texttt{val500}).
-  \item \textbf{VietOCR gốc và fine-tune:} Đánh giá kiến trúc \texttt{vgg\_transformer} tiền huấn luyện (giới hạn chiều rộng 512~px) và phiên bản tinh chỉnh trên dữ liệu bài toán với chiều rộng tối đa mở rộng lên 1024~px, bổ sung 8 ký tự đặc thù ({\normalfont – “ ” — « » • ç}) vào bộ từ vựng, huấn luyện 32.000 bước (\texttt{batch = 16}, AMP, khoảng 2 giờ trên RTX~3050 6~GB). Dựa trên tập \texttt{val}, nhóm chọn checkpoint \texttt{last.pth} (CER 0,30\%, tốt hơn \texttt{best.pth} đạt 0,35\%).
-  \item \textbf{DeepSeek-OCR:} Triển khai suy luận FP16 trên Kaggle~T4 với prompt \texttt{Free OCR.} và độ phân giải $1024 \times 1024$. Các chế độ lượng tử hóa 8-bit/4-bit phát sinh lỗi tương thích, trong khi đỉnh VRAM FP16 (6.928~MiB) vượt quá giới hạn 6~GB của RTX~3050.
-\end{itemize}
 
-\subsection{Nhóm phương pháp hậu xử lý sửa lỗi}
+\textbf{PaddleOCR gốc} (\path{src/ocr/paddleocr_orig.py}) là mô hình đối chứng, cho biết khả năng của mô hình có sẵn trước khi tinh chỉnh cho tiếng Việt. Nhóm dùng PP-OCRv6 (PaddleOCR 3.8.0) ở chế độ \texttt{TextRecognition}; thành phần phát hiện vùng chữ được tắt vì dữ liệu đã được cắt sẵn thành từng dòng, nhờ đó quá trình đánh giá tập trung vào khả năng nhận dạng ký tự và so sánh công bằng với các mô hình chỉ nhận dạng. Biến thể được chọn bằng CER trên 200 ảnh đầu của tập huấn luyện (không dùng \texttt{val}/\texttt{test}): PP-OCRv6 Medium 0,1378; Small 0,1377; Tiny 0,1740; Latin PP-OCRv5 Mobile 0,1326.
+
+\textbf{PaddleOCR tinh chỉnh cho tiếng Việt} (\path{src/ocr/paddleocr_ft*.py}, \path{paddleocr_ft.yml}) là cấu hình tốt nhất của đồ án.
 \begin{itemize}
-  \item \textbf{Sửa lỗi bằng luật và tần suất (\texttt{src/correct/rules.py}):} Với mỗi âm tiết nghi ngờ, mô-đun xét các ứng viên cùng phần chữ gốc không dấu có tần suất cao hơn trong \texttt{vi\_syllables.txt} và corpus đã lọc rò rỉ, kiểm soát bởi ba tham số \texttt{min\_count}, \texttt{lam} và \texttt{margin}; đồng thời bảo toàn dấu câu, chữ số và trạng thái hoa/thường. Trên PaddleOCR gốc (cấu hình luật đối chứng), bộ tham số chốt trên \texttt{val} là \texttt{\{min\_count: 2, lam: 1.5, margin: 14.0\}}. Trên PaddleOCR fine-tune, mọi tổ hợp tham số thử nghiệm trên \texttt{val} đều làm CER tăng (tốt nhất 0,287\% so với 0,214\%), nên cấu hình luật tối ưu trên \texttt{val} được chốt về chế độ giữ nguyên (no-op).
-  \item \textbf{Sửa lỗi bằng LLM DeepSeek (\texttt{src/correct/llm.py}):} Khảo sát trước đó trên các mô hình cục bộ cỡ nhỏ (\texttt{DeepSeek-R1-Distill} 1,5B/7B) không đạt yêu cầu do sinh chuỗi suy luận \texttt{<think>} dài và bịa từ, nên nhóm sử dụng API \texttt{deepseek-flash} (tắt chế độ suy luận, \texttt{temperature = 0.0}). Prompt yêu cầu chỉ sửa lỗi dấu hoặc ký tự hiển nhiên, giữ nguyên từ cổ, tên riêng, số từ và chỉ trả về đúng một dòng kết quả. Để tiết kiệm chi phí và hạn chế rủi ro sửa sai câu đúng, hệ thống áp dụng bộ lọc \texttt{--only-suspect} (chỉ gửi các dòng chứa ít nhất một âm tiết tần suất $< 2$) cùng lớp bảo vệ tự động chặn phản hồi rỗng, nhiều dòng, có lời giải thích hoặc lệch số từ/độ dài quá ngưỡng (\texttt{max\_word\_diff = 0}, \texttt{max\_len\_ratio\_diff = 0.15}, \texttt{max\_cer\_diff = 0.35}).
+  \item \emph{Khởi tạo và mở rộng bộ ký tự:} lấy PP-OCRv6 Small tiền huấn luyện làm điểm xuất phát. Từ điển gốc chưa bao phủ các ký tự nhiều dấu như ``ạ'', ``ậ'', ``ệ'' nên lớp đầu ra CTC (Connectionist Temporal Classification) được thay bằng bộ 246 ký tự của \path{vi_dict.txt}; trọng số của ký tự đã có được giữ lại, ký tự mới khởi tạo ngẫu nhiên (\path{paddleocr_ft_init.py}).
+  \item \emph{Chuẩn bị dữ liệu:} danh sách ảnh huấn luyện sinh từ \path{splits/train.txt} (\path{paddleocr_ft_lists.py}), không lẫn ảnh \texttt{val}/\texttt{test}; 500 ảnh đầu của \texttt{val} (\texttt{val500}) dùng để theo dõi chất lượng và chọn checkpoint.
+  \item \emph{Huấn luyện:} ảnh $48 \times 1536$, \texttt{batch = 16}, AMP~O1, tốc độ học $2 \times 10^{-4}$ (khởi động 1 epoch, lịch cosine), 12 epoch = 47.484 bước trên Colab T4, đánh giá mỗi 3.957 bước; chọn checkpoint tốt nhất trên \texttt{val500} (epoch 11, độ chính xác 0,842).
 \end{itemize}
+Trước bản cuối, nhóm đã thử nhiều phương án trên RTX~3050 6~GB (PP-OCRv6 Small 2 epoch, đổi trọng số lớp CTC, huấn luyện trên đoạn ngắn) nhưng chưa đạt; riêng bản Small 2 epoch có CER 0,66 trên \texttt{val300}. Khi chuyển sang Colab T4 với 12 epoch, CER trên \texttt{val} là 0,214\%. Việc số epoch là nguyên nhân chính mới chỉ là giả thuyết, chưa được chạy lại để kiểm chứng.
+
+\textbf{VietOCR gốc} (\path{src/ocr/vietocr.py}) dùng kiến trúc VGG-Transformer tiền huấn luyện, suy luận theo lô và tắt beam search. Cấu hình mặc định có hai hạn chế: chiều rộng ảnh tối đa 512~px trong khi nhiều dòng dài khoảng 570~px, và bộ ký tự thiếu một số ký hiệu xuất hiện trong dữ liệu (\texttt{–}, \texttt{“}, \texttt{”}, \texttt{«}, \texttt{»}, \texttt{•}, \texttt{ç}). Đây là hai nguyên nhân chính khiến bản gốc còn CER 3,76\%. Đồ án chỉ đánh giá bản gốc, không tinh chỉnh.
+
+\textbf{DeepSeek-OCR} được đưa vào để khảo sát mô hình OCR đa phương thức sinh văn bản trực tiếp từ ảnh. Mô hình chạy qua notebook Kaggle (GPU T4, FP16, eager attention) với phiên bản mã nguồn và thư viện cố định. Nhóm thử các prompt và độ phân giải khác nhau trên 200 ảnh đầu của \texttt{val}:
+\begin{center}\footnotesize
+\begin{tabular}{l l r}
+\toprule
+\textbf{Prompt} & \textbf{Kích thước ảnh} & \textbf{CER} \\
+\midrule
+\texttt{Free OCR.} & 1024 & 7,50\% \\
+\texttt{Free OCR.} & 640 & 525,52\% \\
+\texttt{OCR this image.} & thử nghiệm & 9,22\% \\
+\texttt{\textless|grounding|\textgreater OCR this image.} & thử nghiệm & 159,18\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+\texttt{Free OCR.} với ảnh 1024 cho kết quả tốt nhất. Một số cấu hình sinh ra nhiều văn bản không có trong ảnh nên CER vượt 100\%, cho thấy prompt và độ phân giải ảnh hưởng rất lớn. Các chế độ lượng tử hóa 8-bit/4-bit phát sinh lỗi tương thích, còn đỉnh VRAM FP16 (6.928~MiB) vượt giới hạn 6~GB của RTX~3050.
+
+\subsection{Sửa lỗi bằng luật và tần suất}
+
+Bên cạnh tinh chỉnh OCR, nhóm xây dựng hậu xử lý dựa trên luật và tần suất âm tiết (\path{src/correct/rules.py}), không dùng mô hình học máy, nhằm sửa các lỗi nhận dạng liên quan đến dấu tiếng Việt.
+
+\textbf{Nguyên lý.} Văn bản OCR được tách thành các chuỗi chữ cái; dấu câu, chữ số và khoảng trắng giữ nguyên. Mỗi âm tiết (chữ thường) được đối chiếu với \path{vi_syllables.txt}; âm tiết có tần suất đạt ngưỡng \texttt{min\_count} được coi là hợp lệ. Với âm tiết không có trong từ vựng hoặc quá hiếm, hệ thống tìm các ứng viên có cùng dạng chữ khi bỏ dấu, gồm đổi dấu thanh, dấu mũ, dấu râu và đổi giữa ``đ'' và ``d''. Điểm của ứng viên $c$, với $p$ và $n$ là âm tiết liền trước và liền sau, là
+\begin{equation*}
+s(c) = \log(f(c)+1) + \lambda\log(b(p,c)+1) + \lambda\log(b(c,n)+1),
+\end{equation*}
+trong đó $f(c)$ là tần suất của $c$ trong corpus, $b(p,c)$ và $b(c,n)$ là số lần các cặp âm tiết liền kề xuất hiện, $\lambda$ (\texttt{lam}) điều chỉnh ảnh hưởng của ngữ cảnh. Âm tiết chỉ bị thay khi điểm ứng viên tốt nhất cao hơn điểm âm tiết gốc ít nhất \texttt{margin}, để tránh sửa khi chưa đủ bằng chứng. Sau đó hệ thống khôi phục kiểu chữ (in hoa, viết hoa đầu, thường), chuẩn hóa NFC và bảo đảm tính bất biến \texttt{correct(correct(x)) == correct(x)}.
+
+\textbf{Chọn tham số} trên \texttt{val}: 45 cấu hình từ \texttt{min\_count} $\in \{2, 5, 20\}$, \texttt{lam} $\in \{0{,}5;\ 1{,}0;\ 1{,}5\}$ và \texttt{margin} $\in \{4, 6, 8, 10, 14\}$.
+\begin{itemize}
+  \item \emph{PaddleOCR gốc:} \texttt{min\_count = 2}, \texttt{lam = 1,5}, \texttt{margin = 14} đưa CER \texttt{val} từ 13,28\% xuống 12,26\%, tức phương pháp sửa được một phần lỗi dấu khi OCR còn nhiều sai sót.
+  \item \emph{PaddleOCR fine-tune:} mọi cấu hình khảo sát đều làm CER tăng (tốt nhất 0,287\% so với 0,214\% khi không sửa). Nguyên nhân là sách cổ chứa cách viết không còn phổ biến như ``nghiã'', ``phiá'': đây là nhãn đúng nhưng bộ sửa ưu tiên dạng hiện đại có tần suất cao hơn.
+\end{itemize}
+Vì vậy nhóm không áp dụng sửa lỗi cho OCR đã fine-tune (\texttt{min\_count = 0}, \texttt{margin} rất lớn). Đây là quyết định dựa trên \texttt{val} nhằm không làm giảm độ chính xác, thay vì áp hậu xử lý cho mọi trường hợp.
+
+\subsection{Sửa lỗi bằng mô hình ngôn ngữ lớn (LLM)}
+
+Khác với luật ở mục 3.2, LLM xét ngữ cảnh ở mức câu nên có thể xử lý những lỗi mà thống kê âm tiết khó bắt. Thách thức với sách cổ là mô hình có thể tự đổi cách viết cổ hoặc tên riêng vốn đã đúng theo nhãn.
+
+\textbf{Khảo sát môi trường.} Nhóm thử chạy trực tiếp trên GPU: DeepSeek-R1-Distill-Qwen-1.5B (FP16) và 7B (4-bit NF4), trên 10 câu lỗi dấu lấy từ \texttt{val}. Cả hai đều không cho kết quả hợp lệ: CER từ 15,51\% tăng lên 1.321,87\% và 1.460,83\%, vì mô hình sinh chuỗi suy luận \texttt{<think>} dài, lặp nội dung, tự bịa từ hoặc chuyển sang tiếng Anh. Mỗi câu mất 17,5--26,5~s, và bản 7B dùng khoảng 6.880~MiB VRAM, vượt 6.144~MiB của RTX~3050. Do đó nhóm chuyển sang API \texttt{deepseek-flash}, tắt chế độ suy luận, \texttt{temperature = 0}; khóa API chỉ nạp qua biến môi trường \path{DEEPSEEK_API_KEY}.
+
+\textbf{Prompt và kiểm soát đầu ra} (\path{src/correct/llm.py}). Prompt giới hạn phạm vi sửa ở lỗi dấu và lỗi ký tự hiển nhiên, yêu cầu: giữ nguyên chính tả cổ và tên riêng; không đổi chữ số, dấu câu, kiểu hoa/thường; giữ nguyên số từ; không chắc thì giữ nguyên; chỉ trả một dòng, không giải thích. Để tiết kiệm chi phí, bộ lọc \path{--only-suspect} chỉ gửi các dòng có ít nhất một âm tiết tần suất $< 2$. Hàm \texttt{validate\_output} loại phản hồi rỗng, nhiều dòng, có lời giải thích hoặc lệch số từ/độ dài quá ngưỡng (\path{max_word_diff = 0}, \path{max_len_ratio_diff = 0.15}, \path{max_cer_diff = 0.35}) và khi đó dùng lại văn bản OCR ban đầu. Chi phí trên \texttt{test}: khoảng 44.700 token vào và 4.792 token ra, tổng 0,0096~USD, trung bình 0,43~s cho mỗi dòng gửi.
 
 % ==================== MỤC 4 ====================
 \section{Kết quả thực nghiệm}
 
-Bảng~\ref{tab:final_results} tổng hợp kết quả đo trên toàn bộ 3.518 dòng của tập \texttt{test}, trích trực tiếp từ \texttt{results/TABLE\_FINAL.md} và các tệp \texttt{metrics.json} tương ứng. Hình~\ref{fig:cer_and_val} minh họa trực quan mức chênh lệch CER giữa các cấu hình (theo thang log) cũng như tính nhất quán giữa tập \texttt{val} và \texttt{test}.
+Bảng~\ref{tab:final_results} tổng hợp kết quả đo trên toàn bộ 3.518 dòng của tập \texttt{test}, trích trực tiếp từ \path{results/TABLE_FINAL.md} và các tệp \texttt{metrics.json} tương ứng. Hình~\ref{fig:cer_and_val} minh họa trực quan mức chênh lệch CER giữa các cấu hình (theo thang log) cũng như tính nhất quán giữa tập \texttt{val} và \texttt{test}.
 
 \begin{table}[htbp]
 \centering
-\caption{Kết quả trên cùng 3.518 ảnh dòng của tập kiểm thử (\texttt{test}), gồm 6 cấu hình chuẩn theo yêu cầu đề bài kèm 2 cấu hình mở rộng/đối chứng. Các giá trị CER, WER, Exact biểu diễn theo tỷ lệ (chưa nhân 100); CER và WER càng thấp càng tốt, Exact càng cao càng tốt. Cột s/ảnh đo trên phần cứng khác nhau nên chỉ mang tính tham khảo.}
+\caption{Kết quả trên cùng 3.518 ảnh dòng của tập kiểm thử (\texttt{test}), gồm 6 cấu hình chuẩn theo yêu cầu đề bài kèm 1 cấu hình đối chứng (PaddleOCR gốc + luật). Các giá trị CER, WER, Exact biểu diễn theo tỷ lệ (chưa nhân 100); CER và WER càng thấp càng tốt, Exact càng cao càng tốt. Cột s/ảnh đo trên phần cứng khác nhau nên chỉ mang tính tham khảo.}
 \label{tab:final_results}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} r r r r L}
 \toprule
-\textbf{Hệ thống} & \textbf{CER} & \textbf{WER} & \textbf{Exact} & \textbf{s/ảnh} & \textbf{Nguồn (\texttt{results/})} \\
+\textbf{Hệ thống} & \textbf{CER} & \textbf{WER} & \textbf{Exact} & \textbf{s/ảnh} & \textbf{Nguồn (\path{results/})} \\
 \midrule
 PaddleOCR gốc & 0,13454 & 0,5335 & 0,0338 & 0,025 & \path{paddleocr_orig-test-20261206-215646} \\
 PaddleOCR gốc + luật (đối chứng) & 0,12413 & 0,4792 & 0,0441 & -- & cùng run + \texttt{correct()} (luật đối chứng) \\
 VietOCR gốc & 0,03763 & 0,1247 & 0,3877 & 0,088 & \path{vietocr-test-20261207-221055} \\
-VietOCR fine-tune (mở rộng) & 0,00327 & 0,0156 & 0,8971 & 0,486 & \path{vietocr_ft-test-20261209-225913} \\
 DeepSeek-OCR & 0,06775 & 0,1318 & 0,3584 & 0,968 & \path{deepseek-ocr-test-20261210-233902} \\
 \textbf{PaddleOCR fine-tune (tốt nhất)} & \textbf{0,00246} & \textbf{0,0120} & \textbf{0,9156} & \textbf{0,010} & \path{paddleocr_ft-test-20261219-234630} \\
 PaddleOCR fine-tune + luật & 0,00246 & 0,0120 & 0,9156 & -- & cùng run + \texttt{correct()} (no-op) \\
@@ -186,7 +226,7 @@ PaddleOCR fine-tune + LLM & 0,00298 & 0,0133 & 0,9042 & -- & \path{paddleocr_ft+
 \label{fig:cer_and_val}
 \end{figure}
 
-\textbf{Lựa chọn mô hình và vai trò của fine-tune:} Dựa trên tập \texttt{val}, PaddleOCR fine-tune đạt CER 0,214\% (WER 1,03\%, Exact 93,06\%), vượt trội so với VietOCR fine-tune (0,300\%) và được chọn làm mô hình OCR tốt nhất. Trên tập \texttt{test}, PaddleOCR fine-tune đạt CER 0,246\% và đọc đúng hoàn toàn 3.221/3.518 dòng (91,56\%). So với bản tiền huấn luyện gốc, tinh chỉnh theo miền dữ liệu giúp giảm CER khoảng 55 lần với PaddleOCR (13,454\% $\rightarrow$ 0,246\%) và khoảng 11,5 lần với VietOCR (3,763\% $\rightarrow$ 0,327\%). Xét tương quan độ chính xác và tốc độ (Hình~\ref{fig:speed_and_post}, trái), PaddleOCR fine-tune vừa có lỗi thấp nhất vừa đạt tốc độ suy luận nhanh nhất ($\approx 0,010$~s/ảnh so với $\approx 0,486$~s/ảnh của VietOCR fine-tune và $\approx 0,968$~s/ảnh của DeepSeek-OCR).\looseness=-1
+\textbf{Lựa chọn mô hình và vai trò của fine-tune:} Dựa trên tập \texttt{val}, PaddleOCR fine-tune đạt CER 0,214\% (WER 1,03\%, Exact 93,06\%), vượt trội so với VietOCR gốc (3,648\% trên \texttt{val}) và các cấu hình còn lại, và được chọn làm mô hình OCR tốt nhất. Trên tập \texttt{test}, PaddleOCR fine-tune đạt CER 0,246\% và đọc đúng hoàn toàn 3.221/3.518 dòng (91,56\%). So với bản tiền huấn luyện gốc, tinh chỉnh theo miền dữ liệu giúp giảm CER khoảng 55 lần với PaddleOCR (13,454\% $\rightarrow$ 0,246\%). Xét tương quan độ chính xác và tốc độ (Hình~\ref{fig:speed_and_post}, trái), PaddleOCR fine-tune vừa có lỗi thấp nhất vừa đạt tốc độ suy luận nhanh nhất ($\approx 0,010$~s/ảnh so với $\approx 0,088$~s/ảnh của VietOCR gốc và $\approx 0,968$~s/ảnh của DeepSeek-OCR).\looseness=-1
 
 \textbf{Hiệu quả hậu xử lý (kết quả đối chứng và kết quả âm):} Như minh họa ở Hình~\ref{fig:speed_and_post} (phải), tác động của hậu xử lý phụ thuộc mạnh vào chất lượng đầu vào OCR. Trên PaddleOCR gốc còn nhiều lỗi dấu, cấu hình luật đối chứng giảm CER từ 13,454\% xuống 12,413\% (WER 53,35\% $\rightarrow$ 47,92\%, Exact 3,38\% $\rightarrow$ 4,41\%), cải thiện 1.178 dòng và làm tăng lỗi ở 364 dòng. Ngược lại, khi áp dụng lên PaddleOCR fine-tune vốn đã rất sạch, cấu hình luật tối ưu trên \texttt{val} phải chốt về no-op (giữ nguyên toàn bộ 3.518 dòng). Với hậu xử lý LLM DeepSeek, hệ thống chỉ gửi 232/3.518 dòng nghi ngờ (6,59\%) trong 100,4~giây ($\approx 0,43$~s/dòng gửi) với tổng chi phí 0,00958~USD (44.700 input token và 4.792 output token); lớp bảo vệ chặn thành công 13 phản hồi vi phạm (11 lỗi lệch số từ, 1 lỗi độ dài và 1 lỗi chứa giải thích). Tuy vậy, CER toàn tập vẫn tăng từ 0,246\% lên 0,298\% (tương đồng với xu hướng trên \texttt{val}: 0,214\% $\rightarrow$ 0,298\%, 228 dòng gửi, chi phí 0,00926~USD).
 
@@ -207,11 +247,11 @@ PaddleOCR fine-tune + LLM & 0,00298 & 0,0133 & 0,9042 & -- & \path{paddleocr_ft+
 % ==================== MỤC 5 ====================
 \section{Phân tích lỗi}
 
-Nhóm chuẩn hóa NFC và căn chỉnh dự đoán với nhãn gốc bằng khoảng cách Levenshtein ở mức ký tự (\texttt{docs/report/error-analysis.md}), phân chia tổng số phép sửa thành 7 nhóm: lỗi thanh, mũ/râu/đ, hoa/thường, thiếu ký tự, thừa ký tự, thay ký hiệu và lỗi khác. Bảng~\ref{tab:error_breakdown} và Hình~\ref{fig:error_types} trình bày chi tiết phân bố lỗi trên 153.117 ký tự nhãn của tập \texttt{test}.
+Nhóm chuẩn hóa NFC và căn chỉnh dự đoán với nhãn gốc bằng khoảng cách Levenshtein ở mức ký tự (\path{docs/report/error-analysis.md}), phân chia tổng số phép sửa thành 7 nhóm: lỗi thanh, mũ/râu/đ, hoa/thường, thiếu ký tự, thừa ký tự, thay ký hiệu và lỗi khác. Bảng~\ref{tab:error_breakdown} và Hình~\ref{fig:error_types} trình bày chi tiết phân bố lỗi trên 153.117 ký tự nhãn của tập \texttt{test}.
 
 \begin{table}[htbp]
 \centering
-\caption{Phân loại lỗi ký tự trên 3.518 dòng tập \texttt{test} (153.117 ký tự nhãn). Dòng PaddleOCR FT (+ luật) trùng số liệu với PaddleOCR FT do cấu hình luật được chốt ở chế độ no-op. Nguồn: \texttt{docs/report/error-analysis.md}.}
+\caption{Phân loại lỗi ký tự trên 3.518 dòng tập \texttt{test} (153.117 ký tự nhãn). Dòng PaddleOCR FT (+ luật) trùng số liệu với PaddleOCR FT do cấu hình luật được chốt ở chế độ no-op. Nguồn: \texttt{docs/\allowbreak report/\allowbreak error-analysis.md}.}
 \label{tab:error_breakdown}
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
@@ -222,7 +262,6 @@ Nhóm chuẩn hóa NFC và căn chỉnh dự đoán với nhãn gốc bằng kho
 PaddleOCR gốc & 3.082 & 4.096 & 21 & 9.261 & 248 & 375 & 3.517 & 20.600 & 13,45\% \\
 PaddleOCR gốc + luật (đối chứng) & 3.100 & 3.380 & 33 & 9.261 & 248 & 374 & 2.610 & 19.006 & 12,41\% \\
 VietOCR gốc & 912 & 249 & 1.134 & 1.117 & 1.248 & 733 & 369 & 5.762 & 3,76\% \\
-VietOCR FT & 161 & 50 & 4 & 37 & 89 & 93 & 67 & 501 & 0,33\% \\
 DeepSeek-OCR & 2.124 & 857 & 73 & 286 & 5.655 & 337 & 1.041 & 10.373 & 6,77\% \\
 \textbf{PaddleOCR FT (+ luật)} & \textbf{138} & \textbf{45} & \textbf{3} & \textbf{41} & \textbf{44} & \textbf{53} & \textbf{53} & \textbf{377} & \textbf{0,25\%} \\
 PaddleOCR FT + LLM & 200 & 52 & 4 & 40 & 46 & 55 & 60 & 457 & 0,30\% \\
@@ -237,7 +276,7 @@ PaddleOCR FT + LLM & 200 & 52 & 4 & 40 & 46 & 55 & 60 & 457 & 0,30\% \\
 \label{fig:error_types}
 \end{figure}
 
-\textbf{Ảnh hưởng của fine-tune và hành vi bất thường của DeepSeek-OCR:} Ở PaddleOCR, việc tinh chỉnh kéo lỗi thiếu ký tự từ 9.261 xuống 41 và lỗi mũ/râu/đ từ 4.096 xuống 45 (3.385 dòng tốt lên, chỉ 2 dòng xấu đi). Ở VietOCR, lỗi hoa/thường giảm từ 1.134 xuống 4 và thiếu ký tự giảm từ 1.117 xuống 37; đáng chú ý, lỗi thuần thanh hoặc mũ/râu/đ chỉ chiếm 1.161/5.762 lỗi (20,15\%) ở VietOCR gốc, lý giải vì sao trần cải thiện của các bộ sửa thuần dấu là rất thấp. Với DeepSeek-OCR, ký tự thừa chiếm tới 5.655/10.373 lỗi; riêng ảnh \texttt{041316.jpg} bị sinh thành một bảng HTML dài 4.076 ký tự (4.071 phép chèn, chiếm khoảng 39,2\% tổng lỗi toàn tập), và ảnh \texttt{002857.jpg} bị nhận nhầm thành biểu thức toán học.
+\textbf{Ảnh hưởng của fine-tune và hành vi bất thường của DeepSeek-OCR:} Ở PaddleOCR, việc tinh chỉnh kéo lỗi thiếu ký tự từ 9.261 xuống 41 và lỗi mũ/râu/đ từ 4.096 xuống 45 (3.385 dòng tốt lên, chỉ 2 dòng xấu đi). Đáng chú ý, lỗi thuần thanh hoặc mũ/râu/đ chỉ chiếm 1.161/5.762 lỗi (20,15\%) ở VietOCR gốc, lý giải vì sao trần cải thiện của các bộ sửa thuần dấu là rất thấp. Với DeepSeek-OCR, ký tự thừa chiếm tới 5.655/10.373 lỗi; riêng ảnh \texttt{041316.jpg} bị sinh thành một bảng HTML dài 4.076 ký tự (4.071 phép chèn, chiếm khoảng 39,2\% tổng lỗi toàn tập), và ảnh \texttt{002857.jpg} bị nhận nhầm thành biểu thức toán học.
 
 \textbf{Lỗi còn lại của PaddleOCR fine-tune:} Trên toàn tập kiểm thử chỉ còn 377 lỗi ký tự, chủ yếu là nhầm dấu thanh (138), thay ký hiệu/dấu câu (53) và lỗi khác (53). Xét theo độ dài dòng nhãn, nhóm 41--60 ký tự có số lỗi tuyệt đối lớn nhất (187 lỗi trên 1.686 dòng), nhưng tỷ lệ CER thực tế giảm đều theo độ dài dòng: từ 0,613\% ($\le 20$ ký tự) xuống 0,383\% (21--40), 0,221\% (41--60) và 0,161\% ($> 60$ ký tự).
 
@@ -269,23 +308,55 @@ PaddleOCR FT + LLM & 200 & 52 & 4 & 40 & 46 & 55 & 60 & 457 & 0,30\% \\
 % ==================== MỤC 6 ====================
 \section{Ứng dụng demo, hạn chế và hướng phát triển}
 
-\textbf{Quy trình demo trên trang sách:} Để mở rộng từ ảnh dòng sang ảnh chụp trang sách thực tế, nhóm xây dựng pipeline đầu-cuối gồm các bước: ảnh trang $\rightarrow$ phát hiện và tách dòng (PaddleOCR TextDetection kèm hiệu chỉnh góc nghiêng) $\rightarrow$ nhận dạng bằng PaddleOCR fine-tune $\rightarrow$ hậu xử lý tùy chọn (mặc định tắt) $\rightarrow$ xuất văn bản, tích hợp trên giao diện web Streamlit (\texttt{web/app.py}) cho phép tải hoặc chụp ảnh, hiển thị khung từng dòng và tải tệp \texttt{.txt}. Kiểm thử mô-đun tách dòng (\texttt{docs/research/page-lines.md}) tách chính xác 548/548 dòng trên 40 trang ghép và 10/11 dòng trên ảnh chụp điện thoại nghiêng khoảng $6,5^\circ$.
+\textbf{Quy trình demo trên trang sách:} Để mở rộng từ ảnh dòng sang ảnh chụp trang sách thực tế, nhóm xây dựng pipeline đầu-cuối: ảnh trang $\rightarrow$ (tự động) xoay về đúng chiều $\rightarrow$ phát hiện và tách dòng (PaddleOCR TextDetection kèm hiệu chỉnh góc nghiêng) $\rightarrow$ nhận dạng bằng PaddleOCR fine-tune $\rightarrow$ hậu xử lý tùy chọn (mặc định không đổi nội dung) $\rightarrow$ xuất văn bản. Giao diện web Streamlit (\path{web/app.py}) cho phép tải \emph{nhiều ảnh cùng lúc} hoặc chụp bằng camera, chọn mô hình OCR và so sánh hai mô hình trên cùng một ảnh, xem ảnh có khung đánh số cạnh văn bản (số dòng trùng nhau, dòng bị sửa dấu được gạch chân), tải một tệp \texttt{.txt} hoặc \texttt{.zip} cho cả lô; trang \emph{Kết quả} (\path{web/pages/1_Ket_qua.py}) hiển thị bảng 6 cấu hình theo đề cùng các đồ thị, đọc trực tiếp từ \path{results/}. Bước xoay tự động thử bốn hướng (0°, 90°, 180°, 270°) và chọn hướng cho tỷ lệ âm tiết có trong từ điển cao nhất, vì ảnh chụp sách nằm ngang làm bộ tách dòng chỉ thấy các khung hình minh họa.
 
-\textbf{Các hạn chế hiện tại:} Báo cáo ghi nhận trung thực 5 giới hạn của nghiên cứu: (1) tập kiểm thử gồm ảnh dòng đã cắt sẵn nên chất lượng thực tế trên trang sách hoàn chỉnh vẫn phụ thuộc chặt vào bước tách dòng; (2) checkpoint \texttt{best\_accuracy} của PaddleOCR fine-tune được chọn trên 500 mẫu đầu của tập \texttt{val} (\texttt{val500}), dù trên 3.018 mẫu \texttt{val} còn lại mô hình vẫn đạt CER 0,145\% (VietOCR fine-tune đạt 0,213\%) và kết quả công bố cuối dựa hoàn toàn trên tập \texttt{test} chạy một lần; (3) mỗi mô hình chỉ huấn luyện với một \texttt{seed} cố định nên chưa đo độ biến thiên giữa các lần chạy độc lập; (4) các đợt fine-tune PaddleOCR cục bộ ngắn (2 epoch trên RTX~3050) chỉ dừng ở CER 66\%--78\% (trên \texttt{val300}) trong khi bản 12 epoch trên Colab đạt 0,214\% (trên \texttt{val}) -- giả thuyết nguyên nhân do số epoch cần được kiểm chứng thêm; (5) DeepSeek-OCR đòi hỏi VRAM lớn hơn GPU 6~GB của máy nhóm, còn hậu xử lý LLM mới đánh giá trên tập con dòng nghi ngờ.
+\textbf{Kiểm thử trên trang sách thật:} Mô-đun tách dòng (\path{docs/research/page-lines.md}) tách chính xác 548/548 dòng trên 40 trang ghép từ tập test và 10/11 dòng trên một ảnh chụp điện thoại nghiêng khoảng $6,5^\circ$. Ngoài ra, nhóm chạy demo với PaddleOCR fine-tune trên một ảnh chụp điện thoại của trang truyện tranh có chữ viết tay: hệ thống phát hiện 19 vùng chữ và đọc đúng phần lớn dòng, mỗi trang mất khoảng 2,9\,s trên máy CPU của một thành viên (2,2\,s tách dòng, 0,7\,s nhận dạng). Các lỗi quan sát được gồm thiếu khoảng trắng giữa từ, nhầm một số ký tự, đọc số trang ``95'' thành ``q5'' và đọc một biểu tượng thành chữ. Đây \emph{chỉ là một trang}, chưa có CER trên trang nên không so sánh được với Bảng~1; trang này cũng khác miền huấn luyện (chữ in sách).
+
+\textbf{Các hạn chế hiện tại:} Báo cáo ghi nhận trung thực 6 giới hạn của nghiên cứu: (1) tập kiểm thử gồm ảnh dòng đã cắt sẵn nên chất lượng thực tế trên trang sách hoàn chỉnh vẫn phụ thuộc chặt vào bước tách dòng; (2) checkpoint \path{best_accuracy} của PaddleOCR fine-tune được chọn trên 500 mẫu đầu của tập \texttt{val} (\texttt{val500}), dù trên 3.018 mẫu \texttt{val} còn lại mô hình vẫn đạt CER 0,145\% và kết quả công bố cuối dựa hoàn toàn trên tập \texttt{test} chạy một lần; (3) mỗi mô hình chỉ huấn luyện với một \texttt{seed} cố định nên chưa đo độ biến thiên giữa các lần chạy độc lập; (4) các đợt fine-tune PaddleOCR cục bộ ngắn (2 epoch trên RTX~3050) chỉ dừng ở CER 66\%--78\% (trên \texttt{val300}) trong khi bản 12 epoch trên Colab đạt 0,214\% (trên \texttt{val}) -- giả thuyết nguyên nhân do số epoch cần được kiểm chứng thêm; (5) DeepSeek-OCR đòi hỏi VRAM lớn hơn GPU 6~GB của máy nhóm, còn hậu xử lý LLM mới đánh giá trên tập con dòng nghi ngờ; (6) demo trên trang sách mới được thử trên số ít ảnh thật (chưa đo CER mức trang), và hệ thống chưa nhận dạng chữ viết tay vì mô hình chỉ huấn luyện trên chữ in.
 
 \textbf{Hướng phát triển:} Với đầu ra OCR đã đạt mức CER dưới 0,3\%, các nghiên cứu tiếp theo nên kết hợp điểm tin cậy (confidence score) ở mức ký tự/âm tiết từ đầu ra CTC để chỉ kích hoạt hậu xử lý tại các vị trí thực sự mơ hồ, đồng thời bổ sung từ điển chính tả cổ/tên riêng vào ràng buộc prompt nhằm tránh xung đột giữa tri thức hiện đại của LLM và nguyên văn sách cổ.
 
 % ==================== MỤC 7 ====================
 \section{Kết luận và khả năng tái lập}
 
-Trên tập kiểm thử 3.518 dòng chữ sách tiếng Việt, cấu hình tối ưu là \textbf{PaddleOCR fine-tune không hậu xử lý}, đạt CER \textbf{0,246\%}, WER \textbf{1,20\%} và tỷ lệ khớp cả dòng \textbf{91,56\%}. Thực nghiệm khẳng định hai kết luận rõ ràng: thứ nhất, tinh chỉnh mô hình OCR trên dữ liệu đúng miền và bộ từ điển đầy đủ là yếu tố mang lại cải thiện quyết định (giảm CER 55 lần ở PaddleOCR và 11,5 lần ở VietOCR); thứ hai, hậu xử lý bằng luật hoặc LLM chỉ hữu ích khi OCR đầu vào còn nhiều lỗi (giảm CER PaddleOCR gốc từ 13,45\% xuống 12,41\%), còn khi OCR đã đạt độ chính xác rất cao, cả hai phương pháp đều không cải thiện thêm do xung đột với chính tả cổ và tên riêng.
+Trên tập kiểm thử gồm 3.518 dòng chữ trích từ sách tiếng Việt, cấu hình tốt nhất là \textbf{PaddleOCR sau khi tinh chỉnh, không áp dụng hậu xử lý}, đạt CER \textbf{0,246\%}, WER \textbf{1,20\%} và tỷ lệ khớp chính xác toàn bộ dòng (Exact Match) \textbf{91,56\%}.
 
-Toàn bộ kết quả trong báo cáo đều có thể đối chiếu và tái lập theo hướng dẫn chi tiết tại tệp \texttt{README.md} và bảng tổng hợp \texttt{results/TABLE\_FINAL.md}. Cụ thể, các lần chạy đánh giá trên tập \texttt{test} được thực thi từ thư mục gốc bằng các lệnh tiêu chuẩn (trọng số huấn luyện và dữ liệu ảnh được tách riêng khỏi kho mã nguồn, khóa API chỉ nạp qua biến môi trường \texttt{DEEPSEEK\_API\_KEY}):
-\begin{itemize}
-  \item \textbf{Chạy OCR trên tập \texttt{test}:} \path{PYTHONPATH=. envs/<env>/bin/python -m benchmark.run --model <model> --split test} (với \texttt{<env>} là \texttt{paddle} cho \texttt{paddleocr\_orig}, \texttt{paddleocr\_ft} hoặc \texttt{vietocr} cho \texttt{vietocr}, \texttt{vietocr\_ft} kèm biến \texttt{VIETOCR\_FT\_WEIGHTS}; DeepSeek-OCR chạy qua notebook \path{docs/research/deepseek-full.ipynb}).
-  \item \textbf{Tổng hợp bảng và kiểm tra rò rỉ:} \path{python -m benchmark.final_table --row ...} (tính trực tiếp các dòng hậu xử lý luật từ \texttt{predictions.csv}).
-  \item \textbf{Đánh giá LLM và phân tích lỗi:} \path{python -m benchmark.llm_report <run_dir> --mode eval --only-suspect --save} (thêm \texttt{--allow-test} khi chạy trên tập \texttt{test}) và \path{python -m benchmark.error_analysis <predictions.csv>}.
-  \item \textbf{Khởi chạy giao diện demo:} \path{PADDLE_FT_DIR=work/ft/infer streamlit run web/app.py}.
-\end{itemize}
+Từ thực nghiệm có thể rút ra hai nhận định. Thứ nhất, tinh chỉnh mô hình OCR trên dữ liệu đúng miền ứng dụng và dùng bộ ký tự phù hợp với tiếng Việt đóng vai trò quan trọng: CER giảm khoảng 55 lần so với PaddleOCR gốc. Thứ hai, hậu xử lý bằng luật hoặc LLM chỉ hiệu quả khi đầu ra OCR còn nhiều lỗi, như CER của PaddleOCR gốc giảm từ 13,45\% xuống 12,41\% sau khi sửa bằng luật. Khi OCR đã rất chính xác, các phương pháp này không cải thiện thêm mà còn có thể làm tăng sai số, chủ yếu vì việc tự chuẩn hóa văn bản làm thay đổi cách viết cổ, tên riêng và đặc điểm chính tả vốn có của tài liệu gốc.
+
+Các kết quả trong báo cáo được lưu và có thể đối chiếu qua \texttt{README.md} cùng bảng tổng hợp \path{results/TABLE_FINAL.md}. Việc đánh giá trên tập \texttt{test} chạy từ thư mục gốc của dự án bằng các lệnh dưới đây. Để bảo đảm tái lập và an toàn thông tin, trọng số mô hình và dữ liệu ảnh được lưu riêng, không đưa vào kho mã nguồn; khóa API nạp qua biến môi trường \path{DEEPSEEK_API_KEY}.
+
+\textbf{Chạy OCR trên tập \texttt{test}} (\texttt{<env>} là \texttt{paddle} cho \path{paddleocr_orig}, \path{paddleocr_ft}; \texttt{vietocr} cho \texttt{vietocr}; DeepSeek-OCR chạy qua notebook \path{docs/research/deepseek-full.ipynb}):
+\begin{lstlisting}
+PYTHONPATH=. envs/<env>/bin/python -m benchmark.run --model <model> --split test
+\end{lstlisting}
+\textbf{Tổng hợp bảng và kiểm tra rò rỉ} (tính trực tiếp các dòng hậu xử lý luật từ \texttt{predictions.csv}):
+\begin{lstlisting}
+python -m benchmark.final_table --row ...
+\end{lstlisting}
+\textbf{Đánh giá LLM và phân tích lỗi} (thêm \path{--allow-test} khi chạy trên tập \texttt{test}):
+\begin{lstlisting}
+python -m benchmark.llm_report <run_dir> --mode eval --only-suspect --save
+python -m benchmark.error_analysis <predictions.csv>
+\end{lstlisting}
+\textbf{Khởi chạy giao diện demo} (từ thư mục gốc, cần môi trường \texttt{paddle} và thư mục suy luận đã giải nén):
+\begin{lstlisting}
+PADDLE_FT_DIR=work/ft/infer PYTHONPATH=. envs/paddle/bin/streamlit run web/app.py
+\end{lstlisting}
+
+\textbf{Mã nguồn:} \url{https://github.com/AIVIETNAM-AIO-luciusHo/dack-nlp}.
+
+\textbf{Phân công.}
+\begin{center}\small
+\begin{tabular}{l p{0.72\textwidth}}
+\toprule
+\textbf{Thành viên} & \textbf{Phụ trách chính}\\
+\midrule
+Hồ Văn Lực & Trưởng nhóm; pipeline, chia dữ liệu và bảng kết quả cuối\\
+Mạnh Trọng Kiên & Fine-tune PaddleOCR trên Colab; giao diện demo\\
+Phạm Đức Toàn & DeepSeek-OCR trên Kaggle; phân tích lỗi\\
+Vũ Minh Quang & Sửa lỗi bằng LLM; báo cáo\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 \end{document}
